@@ -1,0 +1,46 @@
+{% extends "service/base.html" %}
+
+{% block title %}执行日志 - 服务用户控制台{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1 class="page-title">执行日志</h1>
+</div>
+
+<div class="card">
+  <div class="table-container">
+    <table>
+      <thead>
+        <tr>
+          <th>时间</th>
+          <th>任务ID</th>
+          <th>消息内容</th>
+          <th>状态</th>
+          <th>错误信息</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in logs %}
+        <tr>
+          <td>{{ log.created_at[:19] if log.created_at else '' }}</td>
+          <td class="monospace-key">{{ log.task_id }}</td>
+          <td style="max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ log.message }}</td>
+          <td>
+            <span class="status-{{ 'ok' if log.success else 'fail' }}">
+              {{ '成功' if log.success else '失败' }}
+            </span>
+          </td>
+          <td style="max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+            {{ log.error_message or '' }}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="5" style="text-align: center; color: #8b949e; padding: 32px;">暂无日志</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %} 

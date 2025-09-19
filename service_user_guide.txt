@@ -1,0 +1,59 @@
+[服务用户快速上手指南]
+
+一、前提
+- 在与你的机器人会话（或你的个人会话）中发送以下命令。
+
+二、查看任务
+- 查看发给自己的任务列表：
+  !set list
+
+三、新增任务（
+
+1) 每日固定时间：
+  语法：!set add daily <task_id> <HH:MM> <message>
+  示例：!set add daily morning_ping 09:00 早上好
+
+2) 每日固定时间 ± 随机范围（分钟）：
+  语法：!set add daily <task_id> <HH:MM±R> <message>
+  示例：!set add daily evening_ping 19:30±15 晚上好
+
+3) 每周固定时间：
+  语法：!set add weekly <task_id> <weekday> <HH:MM> <message>
+  - weekday: 0=周一 ... 6=周日
+  示例：!set add weekly fri_ping 4 18:00 周五快乐
+
+4) 每周固定时间 ± 随机范围：
+  语法：!set add weekly <task_id> <weekday> <HH:MM±R> <message>
+  示例：!set add weekly fri_random 4 18:00±20 周五随机问候
+
+5) 每日随机时间段：
+  语法：!set add range daily <task_id> <HH:MM-HH:MM> <message>
+  示例：!set add range daily noon_rand 11:30-12:30 午间随机提醒
+
+6) 每周随机时间段：
+  语法：!set add range weekly <task_id> <weekday> <HH:MM-HH:MM> <message>
+  示例：!set add range weekly fri_window 4 17:00-19:00 周五随机提醒
+
+四、管理任务（仅限“发给自己”的任务）
+1) 删除任务：
+  !set del <task_id>
+  示例：!set del morning_ping
+
+2) 批量删除自己创建的全部任务：
+  !set del all
+
+3) 启用/禁用任务：
+  !set enable <task_id>
+  !set disable <task_id>
+  示例：!set disable evening_ping
+
+4) 更新任务内容：
+  - 更新消息文本：
+    !set update <task_id> message <new_message>
+    示例：!set update evening_ping message 晚上早点休息
+  - 更新时间（仅固定时间任务）：
+    !set update <task_id> time <HH:MM>
+    示例：!set update morning_ping time 08:30
+  - 更新随机范围（±分钟）：
+    !set update <task_id> random <R>
+    示例：!set update evening_ping random 10

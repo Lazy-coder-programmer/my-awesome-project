@@ -1,0 +1,90 @@
+{% extends "service/base.html" %}
+
+{% block title %}提交任务 - 服务用户控制台{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1 class="page-title">提交个人提醒任务</h1>
+</div>
+
+<div class="card">
+  <form method="post" action="{{ url_for('service.submit_task') }}">
+    <div class="row">
+      <input name="task_id" placeholder="任务ID(可空自动生成)" style="flex: 1;">
+      <input name="message" placeholder="提醒内容" required style="flex: 3;">
+      <select name="task_type" style="flex: 1;">
+        <option value="daily">每日</option>
+        <option value="weekly">每周</option>
+        <option value="specific_date">指定日期</option>
+      </select>
+      <select name="exact" style="flex: 1;">
+        <option value="true">精确匹配</option>
+        <option value="false">非精确</option>
+      </select>
+    </div>
+    
+    <div class="row" style="margin-top: 16px;">
+      <label style="display: flex; align-items: center; gap: 8px;">
+        <input type="checkbox" name="is_range_task" value="true" onchange="document.getElementById('range').style.display=this.checked?'flex':'none';document.getElementById('fixed').style.display=this.checked?'none':'flex'">
+        时间段任务
+      </label>
+    </div>
+    
+    <div id="fixed" class="row" style="margin-top: 16px;">
+      <input name="hour" type="number" min="0" max="23" value="9" placeholder="小时">
+      <input name="minute" type="number" min="0" max="59" value="0" placeholder="分钟">
+      <input name="random_range_minutes" type="number" min="0" max="180" placeholder="随机范围(分钟)">
+      <input name="weekday" type="number" min="0" max="6" placeholder="周几(0..6，仅weekly)">
+    </div>
+    
+    <div id="specific_date_fields" class="row" style="display:none; margin-top: 16px;">
+      <input name="specific_date" type="date" required placeholder="指定日期">
+      <label style="display: flex; align-items: center; gap: 8px;">
+        <input type="checkbox" name="is_yearly_repeat" value="true"> 每年重复
+      </label>
+    </div>
+    
+    <div id="range" class="row" style="display:none; margin-top: 16px;">
+      <input name="start_hour" type="number" min="0" max="23" value="9" placeholder="开始小时">
+      <input name="start_minute" type="number" min="0" max="59" value="0" placeholder="开始分钟">
+      <input name="end_hour" type="number" min="0" max="23" value="18" placeholder="结束小时">
+      <input name="end_minute" type="number" min="0" max="59" value="0" placeholder="结束分钟">
+      <input name="weekday" type="number" min="0" max="6" placeholder="周几(0..6，仅weekly)">
+    </div>
+    
+    <div class="row" style="margin-top: 16px;">
+      <button type="submit" class="btn-primary">提交任务</button>
+    </div>
+  </form>
+</div>
+
+<script>
+  // 根据任务类型显示/隐藏相关字段
+  document.querySelector('select[name="task_type"]').addEventListener('change', function() {
+    const taskType = this.value;
+    const fixedFields = document.getElementById('fixed');
+    const specificDateFields = document.getElementById('specific_date_fields');
+    const rangeFields = document.getElementById('range');
+    
+    // 隐藏所有字段
+    fixedFields.style.display = 'none';
+    specificDateFields.style.display = 'none';
+    rangeFields.style.display = 'none';
+    
+    // 根据类型显示相应字段
+    if (taskType === 'specific_date') {
+      specificDateFields.style.display = 'flex';
+    } else if (taskType === 'weekly') {
+      fixedFields.style.display = 'flex';
+    } else {
+      fixedFields.style.display = 'flex';
+    }
+  });
+  
+  // 初始化时设置默认显示
+  document.addEventListener('DOMContentLoaded', function() {
+    document.querySelector('select[name="task_type"]').dispatchEvent(new Event('change'));
+  });
+</script>
+{% endblock %}
+

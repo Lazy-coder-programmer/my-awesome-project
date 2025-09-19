@@ -1,0 +1,916 @@
+{% extends "service/base.html" %}
+
+{% block title %}日程视图 - 服务用户控制台{% endblock %}
+
+{% block extra_styles %}
+<style>
+  .calendar-container {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 8px;
+    padding: 24px;
+    margin-bottom: 24px;
+  }
+  
+  .calendar-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--page-border);
+  }
+  
+  .calendar-title {
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--text-color);
+    margin: 0;
+  }
+  
+  .calendar-nav {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  
+  .nav-btn {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    color: var(--text-color);
+    padding: 8px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+    transition: all 0.15s ease;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  
+  .nav-btn:hover {
+    background: var(--table-row-hover-bg);
+    border-color: var(--card-border);
+    text-decoration: none;
+    color: var(--text-color);
+  }
+  
+  .nav-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  
+  .today-btn {
+    background: #238636;
+    border-color: #238636;
+  }
+  
+  .today-btn:hover {
+    background: #2ea043;
+    border-color: #2ea043;
+  }
+  
+  .calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 1px;
+    background: var(--page-border);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  
+  .calendar-weekday {
+    background: var(--table-header-bg);
+    padding: 12px 8px;
+    text-align: center;
+    font-weight: 600;
+    color: var(--table-header-text);
+    font-size: 13px;
+    border-bottom: 1px solid var(--page-border);
+  }
+  
+  .calendar-day {
+    background: var(--card-bg);
+    min-height: 120px;
+    padding: 8px;
+    border-right: 1px solid var(--page-border);
+    border-bottom: 1px solid var(--page-border);
+    position: relative;
+    transition: background-color 0.15s ease;
+  }
+  
+  .calendar-day:hover {
+    background: var(--table-row-hover-bg);
+  }
+  
+  .calendar-day.other-month {
+    background: var(--bg-color);
+    color: var(--text-color);
+    opacity: 0.65;
+  }
+  
+  .calendar-day.today {
+    background: #1a7f37;
+    color: #ffffff;
+  }
+  
+  .calendar-day.today .day-number {
+    color: #ffffff;
+  }
+  
+  .day-number {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-color);
+    margin-bottom: 8px;
+    display: block;
+  }
+  
+  .day-tasks {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  
+  .task-item {
+    background: var(--table-header-bg);
+    border: 1px solid var(--page-border);
+    border-radius: 4px;
+    padding: 4px 6px;
+    font-size: 11px;
+    color: var(--text-color);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  
+  .task-item:hover {
+    background: var(--table-row-hover-bg);
+    border-color: var(--card-border);
+  }
+  
+  .task-item.daily {
+    border-left: 3px solid #238636;
+  }
+  
+  .task-item.weekly {
+    border-left: 3px solid #f78166;
+  }
+  
+  .task-item.disabled {
+    opacity: 0.5;
+    background: var(--bg-color);
+  }
+  
+  .task-time {
+    font-weight: 600;
+    color: #58a6ff;
+    margin-right: 4px;
+  }
+  
+  .task-message {
+    color: var(--text-color);
+  }
+  
+  .task-weekday {
+    font-size: 10px;
+    color: #f78166;
+    font-weight: 600;
+    margin-top: 2px;
+  }
+  
+  .calendar-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin-top: 24px;
+  }
+  
+  .stat-card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 6px;
+    padding: 16px;
+    text-align: center;
+  }
+  
+  .stat-number {
+    font-size: 24px;
+    font-weight: 700;
+    color: #58a6ff;
+    margin-bottom: 4px;
+  }
+  
+  .stat-label {
+    font-size: 14px;
+    color: var(--text-color);
+    opacity: 0.8;
+  }
+  
+  .month-selector {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  
+  .month-selector select {
+    background: var(--input-bg);
+    border: 1px solid var(--input-border);
+    color: var(--text-color);
+    padding: 6px 10px;
+    border-radius: 4px;
+    font-size: 14px;
+  }
+  
+  .month-selector select:focus {
+    outline: none;
+    border-color: var(--input-focus-border);
+    box-shadow: 0 0 0 3px var(--input-focus-shadow);
+  }
+  
+  /* 过滤器样式 */
+  .calendar-filters {
+    margin-bottom: 20px;
+    padding: 16px;
+    background: var(--card-bg);
+    border-radius: 6px;
+    border: 1px solid var(--card-border);
+  }
+  
+  .calendar-filters label {
+    color: var(--text-color);
+    font-size: 14px;
+    cursor: pointer;
+    user-select: none;
+  }
+  
+  .calendar-filters input[type="checkbox"] {
+    margin: 0;
+    cursor: pointer;
+  }
+  
+  .calendar-filters input[type="text"] {
+    background: var(--input-bg);
+    border: 1px solid var(--input-border);
+    color: var(--text-color);
+    padding: 6px 10px;
+    border-radius: 4px;
+    font-size: 14px;
+    min-width: 200px;
+  }
+  
+  .calendar-filters input[type="text"]:focus {
+    outline: none;
+    border-color: var(--input-focus-border);
+    box-shadow: 0 0 0 3px var(--input-focus-shadow);
+  }
+  
+  .calendar-filters input[type="text"]::placeholder {
+    color: var(--placeholder-text);
+  }
+  
+  .filters-container {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  
+  .filter-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  
+  .filter-label {
+    color: var(--text-color);
+    font-size: 14px;
+    font-weight: 500;
+  }
+  
+  .filter-option {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    user-select: none;
+  }
+  
+  .filter-text {
+    font-size: 14px;
+  }
+  
+  .daily-text { color: #238636; }
+  .weekly-text { color: #f78166; }
+  .enabled-text { color: #58a6ff; }
+  .disabled-text { color: var(--text-color); opacity: 0.65; }
+  
+  .reset-btn {
+    background: #6e40c9 !important;
+    border-color: #6e40c9 !important;
+  }
+  
+  .reset-btn:hover {
+    background: #7c3aed !important;
+    border-color: #7c3aed !important;
+  }
+  
+  /* 视图切换样式 */
+  .view-switcher {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .view-switcher .nav-btn {
+    padding: 6px 10px;
+    font-size: 13px;
+  }
+
+  .view-switcher .nav-btn.active {
+    background: #238636;
+    color: #ffffff;
+    border-color: #238636;
+    font-weight: 600;
+  }
+
+  .view-switcher .nav-btn.active:hover {
+    background: #2ea043;
+    border-color: #2ea043;
+    color: #ffffff;
+  }
+  
+  /* 日视图和周视图容器样式 */
+  .day-view-container, .week-view-container {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 8px;
+    padding: 24px;
+    margin-top: 24px;
+  }
+
+  .day-view-container h3, .week-view-container h3 {
+    color: var(--text-color);
+    margin-bottom: 16px;
+    font-size: 18px;
+    font-weight: 600;
+    border-bottom: 1px solid var(--page-border);
+    padding-bottom: 8px;
+  }
+
+  .task-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .task-item.daily, .task-item.weekly {
+    background: var(--table-header-bg);
+    border: 1px solid var(--page-border);
+    border-radius: 4px;
+    padding: 8px 12px;
+    font-size: 13px;
+    color: var(--text-color);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .task-item.daily:hover, .task-item.weekly:hover {
+    background: var(--table-row-hover-bg);
+    border-color: var(--card-border);
+  }
+
+  .task-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+  }
+
+  .task-status {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 3px;
+  }
+
+  .task-status.enabled {
+    background-color: #238636;
+    color: #ffffff;
+  }
+
+  .task-status.disabled {
+    background-color: #da3633;
+    color: #ffffff;
+  }
+
+  .no-tasks {
+    color: var(--text-color);
+    opacity: 0.65;
+    text-align: center;
+    padding: 20px;
+  }
+  
+  @media (max-width: 768px) {
+    .calendar-container {
+      padding: 16px;
+    }
+    
+    .calendar-header {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 16px;
+    }
+    
+    .calendar-nav {
+      justify-content: center;
+    }
+    
+    .calendar-day {
+      min-height: 80px;
+      padding: 6px;
+    }
+    
+    .day-number {
+      font-size: 12px;
+      margin-bottom: 6px;
+    }
+    
+    .task-item {
+      font-size: 10px;
+      padding: 3px 4px;
+    }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1 class="page-title">日程视图</h1>
+</div>
+
+<div class="calendar-container">
+  <div class="calendar-header">
+    <h2 class="calendar-title">{{ year }}年{{ month }}月</h2>
+    
+    <div class="calendar-nav">
+      <!-- 视图切换按钮 -->
+      <div class="view-switcher">
+        <a href="{{ url_for('service.calendar', year=year, month=month, view='month') }}" 
+           class="nav-btn {% if view_type == 'month' %}active{% endif %}">
+          月视图
+        </a>
+        <a href="{{ url_for('service.calendar', year=year, month=month, view='week') }}" 
+           class="nav-btn {% if view_type == 'week' %}active{% endif %}">
+          周视图
+        </a>
+        <a href="{{ url_for('service.calendar', year=year, month=month, view='day') }}" 
+           class="nav-btn {% if view_type == 'day' %}active{% endif %}">
+          日视图
+        </a>
+      </div>
+      
+      <a href="{{ url_for('service.calendar', year=year-1, month=month) }}" class="nav-btn">
+        <span>‹‹</span> {{ year-1 }}
+      </a>
+      
+      <a href="{{ url_for('service.calendar', year=year, month=month-1) }}" class="nav-btn" 
+         {% if month == 1 %}style="display: none;"{% endif %}>
+        <span>‹</span> {{ month-1 }}月
+      </a>
+      
+      <div class="month-selector">
+        <select onchange="changeMonth(this.value)">
+          {% for m in range(1, 13) %}
+          <option value="{{ m }}" {% if m == month %}selected{% endif %}>{{ m }}月</option>
+          {% endfor %}
+        </select>
+        <select onchange="changeYear(this.value)">
+          {% for y in range(year-2, year+3) %}
+          <option value="{{ y }}" {% if y == year %}selected{% endif %}>{{ y }}年</option>
+          {% endfor %}
+        </select>
+      </div>
+      
+      <a href="{{ url_for('service.calendar', year=year, month=month+1) }}" class="nav-btn"
+         {% if month == 12 %}style="display: none;"{% endif %}>
+        {{ month+1 }}月 <span>›</span>
+      </a>
+      
+      <a href="{{ url_for('service.calendar', year=year+1, month=month) }}" class="nav-btn">
+        {{ year+1 }} <span>››</span>
+      </a>
+      
+      <a href="{{ url_for('service.calendar') }}" class="nav-btn today-btn">
+        今天
+      </a>
+    </div>
+  </div>
+  
+  <!-- 任务过滤和搜索 -->
+  <div class="calendar-filters">
+    <div class="filters-container">
+      {% if view_type == 'month' %}
+      <div class="filter-group">
+        <label class="filter-label">任务类型:</label>
+        <label class="filter-option">
+          <input type="checkbox" id="filter-specific-date" checked onchange="filterTasks()">
+          <span class="filter-text">指定日期</span>
+        </label>
+      </div>
+      {% elif view_type == 'day' %}
+      <div class="filter-group">
+        <label class="filter-label">任务类型:</label>
+        <label class="filter-option">
+          <input type="checkbox" id="filter-daily" checked onchange="filterTasks()">
+          <span class="filter-text daily-text">每日</span>
+        </label>
+      </div>
+      {% elif view_type == 'week' %}
+      <div class="filter-group">
+        <label class="filter-label">任务类型:</label>
+        <label class="filter-option">
+          <input type="checkbox" id="filter-weekly" checked onchange="filterTasks()">
+          <span class="filter-text weekly-text">每周</span>
+        </label>
+      </div>
+      {% endif %}
+      
+      <div class="filter-group">
+        <label class="filter-label">状态:</label>
+        <label class="filter-option">
+          <input type="checkbox" id="filter-enabled" checked onchange="filterTasks()">
+          <span class="filter-text enabled-text">启用</span>
+        </label>
+        <label class="filter-option">
+          <input type="checkbox" id="filter-disabled" onchange="filterTasks()">
+          <span class="filter-text disabled-text">禁用</span>
+        </label>
+      </div>
+      
+      <div class="filter-group">
+        <label class="filter-label">搜索:</label>
+        <input type="text" id="task-search" placeholder="搜索任务内容..." oninput="filterTasks()">
+      </div>
+      
+      <button onclick="resetFilters()" class="nav-btn reset-btn">
+        重置筛选
+      </button>
+    </div>
+  </div>
+  
+  <!-- 根据视图类型显示不同的内容 -->
+  {% if view_type == 'month' %}
+  <!-- 月视图：显示指定日期任务 -->
+  <div class="calendar-grid">
+    <!-- 星期标题 -->
+    <div class="calendar-weekday">周一</div>
+    <div class="calendar-weekday">周二</div>
+    <div class="calendar-weekday">周三</div>
+    <div class="calendar-weekday">周四</div>
+    <div class="calendar-weekday">周五</div>
+    <div class="calendar-weekday">周六</div>
+    <div class="calendar-weekday">周日</div>
+    
+    <!-- 日历日期 -->
+    
+    <!-- 上个月的日期 -->
+    {% if first_weekday > 0 %}
+      {% for i in range(first_weekday - 1, -1, -1) %}
+        {% set day = prev_month_days - i %}
+        <div class="calendar-day other-month">
+          <span class="day-number">{{ day }}</span>
+        </div>
+      {% endfor %}
+    {% endif %}
+    
+    <!-- 当前月的日期 -->
+    {% for day in range(1, days_in_month + 1) %}
+      {% set date_str = '%04d-%02d-%02d'|format(year, month, day) %}
+      {% set is_today = date_str == today.strftime('%Y-%m-%d') %}
+      {% set day_tasks = tasks.get(date_str, []) %}
+      
+      <div class="calendar-day {% if is_today %}today{% endif %}">
+        <span class="day-number">{{ day }}</span>
+        
+        {% if day_tasks %}
+        <div class="day-tasks">
+          {% for task in day_tasks %}
+          <div class="task-item {{ task.type }} {% if not task.enabled %}disabled{% endif %}" 
+               title="{{ task.message }}">
+            <span class="task-time">{{ task.time }}</span>
+            <span class="task-message">{{ task.message[:15] }}{% if task.message|length > 15 %}...{% endif %}</span>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+    {% endfor %}
+    
+    <!-- 下个月的日期 -->
+    {% if remaining_days > 0 %}
+      {% for day in range(1, remaining_days + 1) %}
+        <div class="calendar-day other-month">
+          <span class="day-number">{{ day }}</span>
+        </div>
+      {% endfor %}
+    {% endif %}
+  </div>
+  
+  {% elif view_type == 'day' %}
+  <!-- 日视图：显示每日任务 -->
+  <div class="day-view-container">
+    <h3>每日任务列表</h3>
+    <div class="task-list">
+      {% set daily_tasks = [] %}
+      {% for date_tasks in tasks.values() %}
+        {% for task in date_tasks %}
+          {% if task.type == 'daily' %}
+            {% set _ = daily_tasks.append(task) %}
+          {% endif %}
+        {% endfor %}
+      {% endfor %}
+      
+      {% if daily_tasks %}
+        {% for task in daily_tasks %}
+        <div class="task-item daily {% if not task.enabled %}disabled{% endif %}">
+          <div class="task-header">
+            <span class="task-time">{{ task.time }}</span>
+            <span class="task-status {% if task.enabled %}enabled{% else %}disabled{% endif %}">
+              {{ '启用' if task.enabled else '禁用' }}
+            </span>
+          </div>
+          <div class="task-message">{{ task.message }}</div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <p class="no-tasks">本月没有每日任务</p>
+      {% endif %}
+    </div>
+  </div>
+  
+  {% elif view_type == 'week' %}
+  <!-- 周视图：显示每周任务 -->
+  <div class="week-view-container">
+    <h3>每周任务列表</h3>
+    <div class="task-list">
+      {% set weekly_tasks = [] %}
+      {% for date_tasks in tasks.values() %}
+        {% for task in date_tasks %}
+          {% if task.type == 'weekly' %}
+            {% set _ = weekly_tasks.append(task) %}
+          {% endif %}
+        {% endfor %}
+      {% endfor %}
+      
+      {% if weekly_tasks %}
+        {% for task in weekly_tasks %}
+        <div class="task-item weekly {% if not task.enabled %}disabled{% endif %}">
+          <div class="task-header">
+            <span class="task-time">{{ task.time }}</span>
+            <span class="task-status {% if task.enabled %}enabled{% else %}disabled{% endif %}">
+              {{ '启用' if task.enabled else '禁用' }}
+            </span>
+          </div>
+          <div class="task-message">{{ task.message }}</div>
+          <div class="task-weekday">星期{{ ['一', '二', '三', '四', '五', '六', '日'][task.weekday] }}</div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <p class="no-tasks">本月没有每周任务</p>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+  
+  <!-- 统计信息 -->
+  <div class="calendar-stats">
+    {% if view_type == 'month' %}
+    <!-- 月视图统计：指定日期任务 -->
+    {% set total_tasks = 0 %}
+    {% set enabled_tasks = 0 %}
+    
+    {% for date_tasks in tasks.values() %}
+      {% for task in date_tasks %}
+        {% set total_tasks = total_tasks + 1 %}
+        {% if task.enabled %}
+          {% set enabled_tasks = enabled_tasks + 1 %}
+        {% endif %}
+      {% endfor %}
+    {% endfor %}
+    
+    <div class="stat-card">
+      <div class="stat-number">{{ total_tasks }}</div>
+      <div class="stat-label">本月指定日期任务总数</div>
+    </div>
+    
+    <div class="stat-card">
+      <div class="stat-number">{{ enabled_tasks }}</div>
+      <div class="stat-label">启用中任务</div>
+    </div>
+    
+    {% elif view_type == 'day' %}
+    <!-- 日视图统计：每日任务 -->
+    {% set total_daily = 0 %}
+    {% set enabled_daily = 0 %}
+    
+    {% for date_tasks in tasks.values() %}
+      {% for task in date_tasks %}
+        {% if task.type == 'daily' %}
+          {% set total_daily = total_daily + 1 %}
+          {% if task.enabled %}
+            {% set enabled_daily = enabled_daily + 1 %}
+          {% endif %}
+        {% endif %}
+      {% endfor %}
+    {% endfor %}
+    
+    <div class="stat-card">
+      <div class="stat-number">{{ total_daily }}</div>
+      <div class="stat-label">每日任务总数</div>
+    </div>
+    
+    <div class="stat-card">
+      <div class="stat-number">{{ enabled_daily }}</div>
+      <div class="stat-label">启用中每日任务</div>
+    </div>
+    
+    {% elif view_type == 'week' %}
+    <!-- 周视图统计：每周任务 -->
+    {% set total_weekly = 0 %}
+    {% set enabled_weekly = 0 %}
+    
+    {% for date_tasks in tasks.values() %}
+      {% for task in date_tasks %}
+        {% if task.type == 'weekly' %}
+          {% set total_weekly = total_weekly + 1 %}
+          {% if task.enabled %}
+            {% set enabled_weekly = enabled_weekly + 1 %}
+          {% endif %}
+        {% endif %}
+      {% endfor %}
+    {% endfor %}
+    
+    <div class="stat-card">
+      <div class="stat-number">{{ total_weekly }}</div>
+      <div class="stat-label">每周任务总数</div>
+    </div>
+    
+    <div class="stat-card">
+      <div class="stat-number">{{ enabled_weekly }}</div>
+      <div class="stat-label">启用中每周任务</div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <h3>使用说明</h3>
+  <ul style="color: #e6edf3; line-height: 1.6; padding-left: 20px;">
+    <li><strong>绿色边框</strong>：每日任务，每天都会执行</li>
+    <li><strong>橙色边框</strong>：每周任务，在指定星期几执行</li>
+    <li><strong>蓝色时间</strong>：任务执行的具体时间</li>
+    <li><strong>灰色任务</strong>：已禁用的任务</li>
+    <li>点击任务可查看完整内容（鼠标悬停显示）</li>
+    <li>使用导航按钮切换月份和年份</li>
+    <li>点击"今天"按钮快速回到当前月份</li>
+  </ul>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function changeMonth(month) {
+  const url = new URL(window.location);
+  url.searchParams.set('month', month);
+  window.location.href = url.toString();
+}
+
+function changeYear(year) {
+  const url = new URL(window.location);
+  url.searchParams.set('year', year);
+  window.location.href = url.toString();
+}
+
+// 任务过滤功能
+function filterTasks() {
+  const viewType = '{{ view_type }}';
+  let show = true;
+  
+  if (viewType === 'month') {
+    // 月视图：过滤指定日期任务
+    const filterSpecificDate = document.getElementById('filter-specific-date')?.checked;
+    if (filterSpecificDate !== undefined && !filterSpecificDate) {
+      show = false;
+    }
+  } else if (viewType === 'day') {
+    // 日视图：过滤每日任务
+    const filterDaily = document.getElementById('filter-daily')?.checked;
+    if (filterDaily !== undefined && !filterDaily) {
+      show = false;
+    }
+  } else if (viewType === 'week') {
+    // 周视图：过滤每周任务
+    const filterWeekly = document.getElementById('filter-weekly')?.checked;
+    if (filterWeekly !== undefined && !filterWeekly) {
+      show = false;
+    }
+  }
+  
+  const filterEnabled = document.getElementById('filter-enabled').checked;
+  const filterDisabled = document.getElementById('filter-disabled').checked;
+  const searchText = document.getElementById('task-search').value.toLowerCase();
+  
+  const taskItems = document.querySelectorAll('.task-item');
+  
+  taskItems.forEach(task => {
+    let showTask = show;
+    
+    // 检查任务状态
+    if (task.classList.contains('disabled') && !filterDisabled) showTask = false;
+    if (!task.classList.contains('disabled') && !filterEnabled) showTask = false;
+    
+    // 检查搜索文本
+    if (searchText) {
+      const taskMessage = task.getAttribute('title') || task.querySelector('.task-message')?.textContent || '';
+      if (!taskMessage.toLowerCase().includes(searchText)) {
+        showTask = false;
+      }
+    }
+    
+    // 显示或隐藏任务
+    if (showTask) {
+      task.style.display = 'block';
+    } else {
+      task.style.display = 'none';
+    }
+  });
+  
+  // 隐藏没有可见任务的日期（仅月视图）
+  if (viewType === 'month') {
+    const calendarDays = document.querySelectorAll('.calendar-day:not(.other-month)');
+    calendarDays.forEach(day => {
+      const visibleTasks = day.querySelectorAll('.task-item[style*="display: block"], .task-item:not([style*="display: none"])');
+      if (visibleTasks.length === 0 && day.querySelector('.task-item')) {
+        day.style.opacity = '0.3';
+      } else {
+        day.style.opacity = '1';
+      }
+    });
+  }
+}
+
+// 重置筛选器
+function resetFilters() {
+  const viewType = '{{ view_type }}';
+  
+  if (viewType === 'month') {
+    document.getElementById('filter-specific-date').checked = true;
+  } else if (viewType === 'day') {
+    document.getElementById('filter-daily').checked = true;
+  } else if (viewType === 'week') {
+    document.getElementById('filter-weekly').checked = true;
+  }
+  
+  document.getElementById('filter-enabled').checked = true;
+  document.getElementById('filter-disabled').checked = false;
+  document.getElementById('task-search').value = '';
+  
+  // 显示所有任务
+  const taskItems = document.querySelectorAll('.task-item');
+  taskItems.forEach(task => {
+    task.style.display = 'block';
+  });
+  
+  // 恢复所有日期的透明度（仅月视图）
+  if (viewType === 'month') {
+    const calendarDays = document.querySelectorAll('.calendar-day');
+    calendarDays.forEach(day => {
+      day.style.opacity = '1';
+    });
+  }
+}
+
+// 为任务项添加点击事件，显示任务详情
+document.addEventListener('DOMContentLoaded', function() {
+  const taskItems = document.querySelectorAll('.task-item');
+  taskItems.forEach(task => {
+    task.addEventListener('click', function() {
+      const message = this.getAttribute('title');
+      if (message) {
+        alert('任务详情：\n\n' + message);
+      }
+    });
+  });
+  
+  // 初始化筛选器
+  filterTasks();
+});
+</script>
+{% endblock %} 

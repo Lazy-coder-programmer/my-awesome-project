@@ -1,0 +1,141 @@
+{% extends "admin/base.html" %}
+
+{% block title %}执行日志{% endblock %}
+
+{% block extra_styles %}
+<style>
+.pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 20px 0;
+  gap: 10px;
+}
+
+.pagination a, .pagination span {
+  padding: 8px 12px;
+  text-decoration: none;
+  border: 1px solid #ddd;
+  color: #333;
+  border-radius: 4px;
+  min-width: 40px;
+  text-align: center;
+}
+
+.pagination a:hover {
+  background-color: #f5f5f5;
+}
+
+.pagination .current {
+  background-color: #007bff;
+  color: white;
+  border-color: #007bff;
+}
+
+.pagination .disabled {
+  color: #999;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.page-info {
+  text-align: center;
+  margin: 10px 0;
+  color: #666;
+  font-size: 14px;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <h1 class="page-title">执行日志</h1>
+  </div>
+  <div class="card">
+    <form class="filter" method="get">
+      <div class="row">
+        <label for="task_type">类型筛选</label>
+        <select name="task_type" id="task_type" onchange="this.form.submit()">
+          <option value="" {% if not task_type %}selected{% endif %}>全部</option>
+          <option value="scheduled_task" {% if task_type == 'scheduled_task' %}selected{% endif %}>定时任务</option>
+          <option value="listen_rule" {% if task_type == 'listen_rule' %}selected{% endif %}>监听规则</option>
+        </select>
+      </div>
+    </form>
+  </div>
+
+  <div class="page-info">
+    共 {{ total_count }} 条记录，第 {{ page }} 页，共 {{ total_pages }} 页
+  </div>
+
+  <div class="card">
+    <table>
+      <thead>
+        <tr>
+          <th class="col-id">ID</th>
+          <th class="col-type">类型</th>
+          <th class="col-id">任务ID</th>
+          <th class="col-user">目标用户</th>
+          <th class="col-content">内容</th>
+          <th class="col-time">时间</th>
+          <th class="col-status">状态</th>
+          <th class="col-error">错误</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in logs %}
+        <tr>
+          <td class="col-id">{{ log.id }}</td>
+          <td class="col-type">{{ log.task_type }}</td>
+          <td class="col-id">{{ log.task_id }}</td>
+          <td class="col-user">{{ log.target_user }}</td>
+          <td class="col-content">{{ log.content }}</td>
+          <td class="col-time">{{ log.execution_time }}</td>
+          <td class="col-status {{ 'status-ok' if log.status=='success' else 'status-fail' }}">{{ log.status }}</td>
+          <td class="col-error">{{ log.error_message or '' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if total_pages > 1 %}
+  <div class="pagination">
+    {% if page > 1 %}
+      <a href="{{ url_for('admin.logs', page=1, task_type=task_type or '') }}">首页</a>
+      <a href="{{ url_for('admin.logs', page=page-1, task_type=task_type or '') }}">上一页</a>
+    {% else %}
+      <span class="disabled">首页</span>
+      <span class="disabled">上一页</span>
+    {% endif %}
+
+    {% set start_page = [1, page - 2] | max %}
+    {% set end_page = [total_pages, page + 2] | min %}
+    
+    {% if start_page > 1 %}
+      <span>...</span>
+    {% endif %}
+    
+    {% for p in range(start_page, end_page + 1) %}
+      {% if p == page %}
+        <span class="current">{{ p }}</span>
+      {% else %}
+        <a href="{{ url_for('admin.logs', page=p, task_type=task_type or '') }}">{{ p }}</a>
+      {% endif %}
+    {% endfor %}
+    
+    {% if end_page < total_pages %}
+      <span>...</span>
+    {% endif %}
+
+    {% if page < total_pages %}
+      <a href="{{ url_for('admin.logs', page=page+1, task_type=task_type or '') }}">下一页</a>
+      <a href="{{ url_for('admin.logs', page=total_pages, task_type=task_type or '') }}">末页</a>
+    {% else %}
+      <span class="disabled">下一页</span>
+      <span class="disabled">末页</span>
+    {% endif %}
+  </div>
+  {% endif %}
+{% endblock %}
+

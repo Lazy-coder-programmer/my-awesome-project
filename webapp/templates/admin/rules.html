@@ -1,0 +1,143 @@
+{% extends "admin/base.html" %}
+
+{% block title %}监听规则{% endblock %}
+
+{% block extra_styles %}
+<style>
+.table-actions {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.btn-small {
+  padding: 4px 8px;
+  font-size: 12px;
+  min-width: auto;
+}
+
+.form-actions {
+  margin-top: 16px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.form-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.form-row label {
+  min-width: 100px;
+  font-weight: 500;
+}
+
+.form-row input,
+.form-row select {
+  min-width: 150px;
+  flex: 1;
+}
+
+.form-row input[name="rule_id"] {
+  flex: 0 0 200px;
+}
+
+.form-row input[name="target_user"] {
+  flex: 0 0 200px;
+}
+
+.form-row input[name="trigger_content"] {
+  flex: 0 0 200px;
+}
+
+.form-row input[name="reply_message"] {
+  flex: 0 0 200px;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <h1 class="page-title">规则列表</h1>
+  </div>
+  
+  <div class="card">
+    <table>
+      <thead>
+        <tr>
+          <th class="col-id">规则ID</th>
+          <th class="col-user">目标用户</th>
+          <th class="col-content">触发内容</th>
+          <th class="col-content">回复</th>
+          <th class="col-type">匹配</th>
+          <th class="col-id">次数</th>
+          <th class="col-status">状态</th>
+          <th class="col-user">操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for rid, r in rules.items() %}
+        <tr>
+          <td class="col-id">{{ rid }}</td>
+          <td class="col-user">{{ r.target_user }}</td>
+          <td class="col-content">{{ r.trigger_content }}</td>
+          <td class="col-content">{{ r.reply_message }}</td>
+          <td class="col-type">{{ r.match_type }} / {{ '区分' if r.case_sensitive else '不区分' }}</td>
+          <td class="col-id">{{ r.trigger_count }}</td>
+          <td class="col-status {{ 'status-running' if r.enabled else 'status-stopped' }}">{{ '启用' if r.enabled else '禁用' }}</td>
+          <td class="col-user">
+            <div class="table-actions">
+              <form method="post" action="{{ url_for('admin.toggle_rule', rule_id=rid) }}" style="margin: 0;">
+                <button type="submit" class="btn-small {{ 'btn-secondary' if r.enabled else 'btn-primary' }}">{{ '禁用' if r.enabled else '启用' }}</button>
+              </form>
+              <form method="post" action="{{ url_for('admin.delete_rule', rule_id=rid) }}" style="margin: 0;" onsubmit="return confirm('确认删除此规则？')">
+                <button type="submit" class="btn-danger btn-small">删除</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h3>新建规则</h3>
+    <form method="post" action="{{ url_for('admin.create_rule') }}">
+      <div class="form-row">
+        <label for="rule_id">规则ID</label>
+        <input name="rule_id" id="rule_id" placeholder="可空自动生成">
+        <label for="target_user">目标用户</label>
+        <input name="target_user" id="target_user" placeholder="目标用户" required>
+      </div>
+      <div class="form-row">
+        <label for="trigger_content">触发内容</label>
+        <input name="trigger_content" id="trigger_content" placeholder="触发内容" required>
+        <label for="reply_message">回复内容</label>
+        <input name="reply_message" id="reply_message" placeholder="回复内容" required>
+      </div>
+      <div class="form-row">
+        <label for="match_type">匹配类型</label>
+        <select name="match_type" id="match_type">
+          <option value="exact">精确</option>
+          <option value="fuzzy">模糊</option>
+          <option value="startswith">开头</option>
+          <option value="endswith">结尾</option>
+        </select>
+        <label for="case_sensitive">大小写</label>
+        <select name="case_sensitive" id="case_sensitive">
+          <option value="false">不区分大小写</option>
+          <option value="true">区分大小写</option>
+        </select>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn-primary">创建规则</button>
+      </div>
+    </form>
+  </div>
+{% endblock %}
+

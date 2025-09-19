@@ -1,0 +1,162 @@
+{% extends "admin/base.html" %}
+
+{% block title %}API Keys 管理{% endblock %}
+
+{% block extra_styles %}
+<style>
+.table-actions {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.btn-small {
+  padding: 4px 8px;
+  font-size: 12px;
+  min-width: auto;
+}
+
+.form-actions {
+  margin-top: 16px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.form-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.form-row label {
+  min-width: 80px;
+  font-weight: 500;
+}
+
+.form-row input {
+  min-width: 200px;
+  flex: 1;
+}
+
+.form-row input[name="name"] {
+  flex: 0 0 200px;
+}
+
+.form-row input[name="note"] {
+  flex: 0 0 300px;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <h1 class="page-title">API Keys 管理</h1>
+  </div>
+
+  <div class="card">
+    <h3>创建新的 API Key</h3>
+    <form method="post" action="{{ url_for('admin.create_api_key') }}">
+      <div class="form-row">
+        <input type="hidden" name="next" value="{{ url_for('admin.apikeys') }}">
+        <label for="name">备注名称</label>
+        <input name="name" id="name" placeholder="备注名称" required>
+        <label for="note">备注</label>
+        <input name="note" id="note" placeholder="备注">
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn-primary">创建 API Key</button>
+      </div>
+    </form>
+
+    <div style="margin-top: 20px; overflow-x: auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>Key</th>
+            <th>名称</th>
+            <th>状态</th>
+            <th>创建时间</th>
+            <th>最近使用</th>
+            <th>总调用</th>
+            <th>成功</th>
+            <th>失败</th>
+            <th>备注</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for k in api_keys %}
+          <tr>
+            <td><span class="monospace-key">{{ k.api_key[:20] }}{{ '...' if k.api_key|length > 20 }}</span></td>
+            <td>{{ k.name or '-' }}</td>
+            <td class="{{ 'status-running' if k.active else 'status-stopped' }}">{{ '启用' if k.active else '禁用' }}</td>
+            <td>{{ k.created_at }}</td>
+            <td>{{ k.last_used_at or '-' }}</td>
+            <td>{{ k.total_calls }}</td>
+            <td class="status-running">{{ k.success_calls }}</td>
+            <td class="status-stopped">{{ k.failed_calls }}</td>
+            <td>{{ k.note or '-' }}</td>
+            <td>
+              <div class="table-actions">
+                <form method="post" action="{{ url_for('admin.toggle_api_key') }}" style="margin: 0;">
+                  <input type="hidden" name="next" value="{{ url_for('admin.apikeys') }}">
+                  <input type="hidden" name="api_key" value="{{ k.api_key }}">
+                  <input type="hidden" name="active" value="{{ 0 if k.active else 1 }}">
+                  <button type="submit" class="btn-small {{ 'btn-secondary' if k.active else 'btn-primary' }}">{{ '禁用' if k.active else '启用' }}</button>
+                </form>
+                <form method="post" action="{{ url_for('admin.delete_api_key') }}" style="margin: 0;" onsubmit="return confirm('确定删除该Key吗？')">
+                  <input type="hidden" name="next" value="{{ url_for('admin.apikeys') }}">
+                  <input type="hidden" name="api_key" value="{{ k.api_key }}">
+                  <button type="submit" class="btn-danger btn-small">删除</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% if pending_requests %}
+  <div class="card">
+    <h3>待处理的 API Key 申请</h3>
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>申请时间</th>
+            <th>申请用户</th>
+            <th>名称</th>
+            <th>申请理由</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for request in pending_requests %}
+          <tr>
+            <td>{{ request.created_at[:19] if request.created_at else '' }}</td>
+            <td>{{ request.owner_wechat_id }}</td>
+            <td>{{ request.name }}</td>
+            <td style="max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ request.request_reason }}</td>
+            <td>
+              <div class="table-actions">
+                <form method="post" action="{{ url_for('admin.approve_api_key', request_id=request.api_key) }}" style="display: inline;">
+                  <button type="submit" class="btn-primary btn-small">批准</button>
+                </form>
+                <form method="post" action="{{ url_for('admin.reject_api_key', request_id=request.api_key) }}" style="display: inline;" onsubmit="return confirm('确定拒绝这个申请吗？')">
+                  <button type="submit" class="btn-danger btn-small">拒绝</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+{% endblock %}

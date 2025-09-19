@@ -1,0 +1,121 @@
+{% extends "admin/base.html" %}
+
+{% block title %}服务码管理 - WX Auto 管理控制台{% endblock %}
+
+{% block extra_styles %}
+<style>
+.form-actions {
+  margin-top: 16px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.table-actions {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.btn-small {
+  padding: 4px 8px;
+  font-size: 12px;
+  min-width: auto;
+}
+
+.form-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.form-row label {
+  min-width: 80px;
+  font-weight: 500;
+}
+
+.form-row input {
+  width: 100px;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <h1 class="page-title">服务码管理</h1>
+  </div>
+
+  <div class="card">
+    <h3>生成临时服务码</h3>
+    <form method="post" action="{{ url_for('admin.generate_service_codes') }}">
+      <div class="form-row">
+        <label for="count">数量</label>
+        <input name="count" id="count" type="number" min="1" value="5">
+        <label for="length">长度</label>
+        <input name="length" id="length" type="number" min="6" value="12">
+        <label for="valid_days">有效天数</label>
+        <input name="valid_days" id="valid_days" type="number" min="1" value="30">
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn-primary">生成服务码</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h3>服务码列表</h3>
+    <div style="overflow-x: auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>服务码</th><th>类型</th><th>永久</th><th>来源</th><th>有效</th><th>创建时间</th><th>到期时间</th><th>最大次数</th><th>已用</th><th>归属/使用者</th><th>备注</th><th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in service_codes %}
+          <tr>
+            <td><span class="monospace-key">{{ c.code }}</span></td>
+            <td>{{ c.code_type or 'normal' }}</td>
+            <td class="{{ 'status-running' if c.is_permanent else '' }}">{{ '是' if c.is_permanent else '否' }}</td>
+            <td>{{ c.source }}</td>
+            <td class="{{ 'status-running' if c.active else 'status-stopped' }}">{{ '是' if c.active else '否' }}</td>
+            <td>{{ c.created_at }}</td>
+            <td>{{ c.expires_at or '-' }}</td>
+            <td>{{ c.max_uses or '-' }}</td>
+            <td>{{ c.used_count }}</td>
+            <td>{{ (c.owner_wechat_id or '-') ~ ' / ' ~ (c.used_by_wechat_id or '-') }}</td>
+            <td>{{ c.note or '-' }}</td>
+            <td>
+              {% if not c.is_permanent %}
+              <div class="table-actions">
+                <form method="post" action="{{ url_for('admin.delete_service_code') }}" style="margin: 0;">
+                  <input type="hidden" name="code" value="{{ c.code }}">
+                  <button type="submit" class="btn-danger btn-small" onclick="return confirm('确认删除此服务码？')">删除</button>
+                </form>
+              </div>
+              {% else %}-{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>邀请码</h3>
+    <form method="post" action="{{ url_for('admin.generate_invite_codes_for_user') }}">
+      <div class="form-row">
+        <label for="owner_wechat_id">微信ID</label>
+        <input name="owner_wechat_id" id="owner_wechat_id" placeholder="服务用户微信ID" required style="width: 300px;">
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn-primary">生成邀请码</button>
+        <span style="color: #666; font-size: 14px;">为特权用户生成 5 个邀请码（一次性）</span>
+      </div>
+    </form>
+  </div>
+{% endblock %}
+
+ 

@@ -1,0 +1,9 @@
+---
+description:
+1. 本项目基于wxauto开源版开发，绝对不能使用plus版本的方法类。wxauto官方文档https://docs.wxauto.org/docs/
+2. 每次做项目更新完成都将修改同步到USAGE.md
+globs:
+alwaysApply: true
+---
+
+

@@ -1,0 +1,66 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+*.egg-info/
+.eggs/
+
+# Virtual env
+.venv/
+venv/
+ENV/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.iml
+
+# Logs
+wxauto_logs/
+*.log
+@AutomationLog.txt
+
+# Databases / state
+wx_auto.db
+*.sqlite
+*.sqlite3
+
+# Config & secrets
+config.ini
+.env
+.env.*
+*.key
+*.pem
+
+# Uploads / temp
+uploads/
+webapp/temp/
+webapp/static/tmp/
+
+# Reports / exports
+*.xlsx
+*.csv
+*.pdf
+
+# Flask / cache
+instance/
+.cache/
+__temp__/
+
+# Build artifacts
+build/
+dist/
+
+# PyInstaller
+*.spec
+
+# Tests
+.coverage
+.pytest_cache/
+
+# Local test assets (avoid accidental leaks)
+/test_file/

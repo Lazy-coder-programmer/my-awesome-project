@@ -1,0 +1,1635 @@
+{% extends "admin/base.html" %}
+
+{% block title %}AI智能任务助手{% endblock %}
+
+{% block extra_styles %}
+<style>
+  /* 现代化的聊天容器设计 */
+  .ai-chat-container {
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0 16px 140px;
+    margin: 0 auto;
+    max-width: 920px;
+    min-height: calc(100vh - 120px);
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: visible;
+  }
+  
+  /* 添加微妙的背景纹理 */
+  .ai-chat-container::before { content: none; }
+  
+  /* 确保内容在背景之上 */
+  .ai-chat-container > * {
+    position: relative;
+    z-index: 1;
+  }
+  
+  .ai-chat-header {
+    display: none;
+  }
+  
+  .ai-chat-title { display: none; }
+  
+  .ai-status {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 12px;
+    border-radius: 24px;
+    font-size: 13px;
+    font-weight: 600;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  /* 标题行布局：标题在左，状态在右 */
+  .page-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  
+  .ai-status.online {
+    background: linear-gradient(135deg, rgba(40, 167, 69, 0.15) 0%, rgba(40, 167, 69, 0.05) 100%);
+    color: #3fb950;
+    border: 1px solid rgba(40, 167, 69, 0.4);
+  }
+  
+  .ai-status.thinking {
+    background: linear-gradient(135deg, rgba(255, 193, 7, 0.15) 0%, rgba(255, 193, 7, 0.05) 100%);
+    color: #ffd700;
+    border: 1px solid rgba(255, 193, 7, 0.4);
+    animation: pulse 2s infinite;
+  }
+  
+  .ai-status.error {
+    background: linear-gradient(135deg, rgba(220, 53, 69, 0.15) 0%, rgba(220, 53, 69, 0.05) 100%);
+    color: #f85149;
+    border: 1px solid rgba(220, 53, 69, 0.4);
+  }
+  
+  /* 现代化的聊天消息区域 */
+  .chat-messages {
+    flex: 1;
+    padding: 0 0 24px;
+    margin-bottom: 16px;
+  }
+  
+  /* 自定义滚动条样式 */
+  .chat-messages::-webkit-scrollbar {
+    width: 6px;
+  }
+  
+  .chat-messages::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  
+  .chat-messages::-webkit-scrollbar-thumb {
+    background: linear-gradient(180deg, rgba(88, 166, 255, 0.3) 0%, rgba(110, 64, 201, 0.3) 100%);
+    border-radius: 3px;
+  }
+  
+  .chat-messages::-webkit-scrollbar-thumb:hover {
+    background: linear-gradient(180deg, rgba(88, 166, 255, 0.5) 0%, rgba(110, 64, 201, 0.5) 100%);
+  }
+  
+  .message {
+    margin-bottom: 20px;
+    display: flex;
+    flex-direction: column;
+    animation: messageSlideIn 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  
+  @keyframes messageSlideIn {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  
+  .message.user {
+    align-items: flex-end;
+  }
+  
+  .message.ai {
+    align-items: flex-start;
+  }
+  
+  .message-content {
+    max-width: 85%;
+    padding: 14px 16px;
+    border-radius: 14px;
+    font-size: 14px;
+    line-height: 1.7;
+    word-wrap: break-word;
+    position: relative;
+    border: 1px solid var(--card-border);
+    background: var(--card-bg);
+  }
+  
+  .message-content:hover { transform: translateY(-1px); }
+  
+  .message.user .message-content {
+    background: var(--btn-secondary-bg);
+    color: var(--text-color);
+    border-bottom-right-radius: 6px;
+    border: 1px solid var(--btn-secondary-border);
+  }
+  
+  .message.ai .message-content {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    color: var(--text-color);
+    border-bottom-left-radius: 6px;
+  }
+  
+  .message-time {
+    font-size: 11px;
+    color: var(--text-color);
+    opacity: 0.5;
+    margin-top: 6px;
+    font-weight: 400;
+    letter-spacing: 0.5px;
+  }
+  
+  .message.user .message-time {
+    text-align: right;
+  }
+  
+  .message.ai .message-time {
+    text-align: left;
+  }
+  
+  /* 现代化的AI思考状态 */
+  .ai-thinking {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 20px;
+    background: linear-gradient(135deg, rgba(22, 27, 34, 0.9) 0%, rgba(22, 27, 34, 0.7) 100%);
+    border: 1px solid rgba(88, 166, 255, 0.3);
+    border-radius: 20px;
+    color: var(--text-color);
+    font-style: italic;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 4px 16px rgba(88, 166, 255, 0.1);
+    animation: thinkingPulse 2s infinite;
+  }
+  
+  @keyframes thinkingPulse {
+    0%, 100% {
+      border-color: rgba(88, 166, 255, 0.3);
+      box-shadow: 0 4px 16px rgba(88, 166, 255, 0.1);
+    }
+    50% {
+      border-color: rgba(88, 166, 255, 0.5);
+      box-shadow: 0 4px 20px rgba(88, 166, 255, 0.2);
+    }
+  }
+  
+  .message.parse-status {
+    background: linear-gradient(135deg, rgba(255, 193, 7, 0.1) 0%, rgba(255, 193, 7, 0.05) 100%);
+    border: 1px solid rgba(255, 193, 7, 0.4);
+    backdrop-filter: blur(8px);
+  }
+  
+  .message.parse-status .message-content {
+    background: linear-gradient(135deg, rgba(255, 193, 7, 0.1) 0%, rgba(255, 193, 7, 0.05) 100%);
+    border: 1px solid rgba(255, 193, 7, 0.4);
+    color: #ffd700;
+  }
+  
+  /* 现代化的加载动画 */
+  .spinner {
+    width: 18px;
+    height: 18px;
+    border: 2px solid transparent;
+    border-top: 2px solid #58a6ff;
+    border-right: 2px solid #7c3aed;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+  }
+  
+  @keyframes pulse {
+    0%, 100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.8;
+      transform: scale(1.05);
+    }
+  }
+  
+  /* 现代化的输入区域 */
+  .chat-input-area {
+    position: sticky;
+    bottom: 0;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    background: linear-gradient(180deg, transparent 0%, rgba(13,17,23,0.7) 40%, rgba(13,17,23,0.9) 100%);
+    padding: 12px 16px;
+    border-radius: 16px;
+    border: 1px solid var(--card-border);
+    backdrop-filter: blur(8px);
+  }
+  
+  .input-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-auto-rows: auto;
+    gap: 12px 16px;
+    align-items: center;
+  }
+  
+  .chat-input {
+    grid-column: 1 / -1;
+    flex: 1;
+    padding: 14px 16px;
+    background: var(--input-bg);
+    border: 1px solid var(--input-border);
+    border-radius: 12px;
+    color: var(--text-color);
+    font-size: 14px;
+    resize: none;
+    min-height: 48px;
+    max-height: 160px;
+    font-family: inherit;
+    line-height: 1.6;
+  }
+  
+  .chat-input:focus {
+    outline: none;
+    border-color: rgba(88, 166, 255, 0.6);
+    box-shadow: 0 0 0 4px rgba(88, 166, 255, 0.1), 0 4px 16px rgba(88, 166, 255, 0.2);
+    transform: translateY(-1px);
+  }
+  
+  .chat-input::placeholder {
+    color: rgba(125, 133, 144, 0.7);
+    transition: color 0.2s ease;
+  }
+  
+  .chat-input:focus::placeholder {
+    color: rgba(125, 133, 144, 0.5);
+  }
+  
+  .file-upload-area {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 12px;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    height: 40px;
+    white-space: nowrap;
+    justify-self: start;
+  }
+  
+  .file-upload-area:hover {
+    background: var(--table-row-hover-bg);
+    border-color: var(--card-border);
+  }
+  
+  .file-upload-area input[type="file"] {
+    display: none;
+  }
+  
+  .file-info {
+    font-size: 12px;
+    color: var(--text-color);
+    opacity: 0.8;
+  }
+  
+  .action-buttons {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-self: end;
+    justify-content: flex-end;
+  }
+  
+  .btn-send {
+    background: var(--btn-primary-bg);
+    border: 1px solid var(--btn-primary-border);
+    color: #ffffff;
+    height: 40px;
+    padding: 0 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+    transition: all 0.15s ease;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  
+  .btn-send:hover:not(:disabled) {
+    background: var(--btn-primary-hover-bg);
+    border-color: var(--btn-primary-hover-border);
+  }
+  
+  .btn-send:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  
+  .btn-clear {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    color: var(--text-color);
+    height: 40px;
+    padding: 0 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    transition: all 0.15s ease;
+  }
+
+  /* 下拉菜单按钮与菜单 */
+  .btn-menu-wrapper { position: relative; }
+  .btn-menu-toggle { display: inline-flex; align-items: center; gap: 6px; }
+  .btn-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+    padding: 6px;
+    display: none;
+    min-width: 140px;
+    z-index: 20;
+  }
+  .btn-menu.open { display: block; }
+  .btn-menu .menu-item {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: none;
+    color: var(--text-color);
+    padding: 10px 12px;
+    border-radius: 6px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .btn-menu .menu-item:hover { background: var(--btn-secondary-hover-bg); }
+  
+  .btn-clear:hover {
+    background: var(--table-row-hover-bg);
+    border-color: var(--card-border);
+  }
+  
+  /* 现代化的权限面板 */
+  .permission-panel {
+    background: linear-gradient(135deg, rgba(110, 64, 201, 0.15) 0%, rgba(88, 166, 255, 0.15) 100%);
+    border: 2px solid rgba(110, 64, 201, 0.4);
+    border-radius: 16px;
+    padding: 24px;
+    margin-top: 20px;
+    display: none;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 8px 32px rgba(110, 64, 201, 0.2);
+    animation: slideInUp 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    z-index: 1100;
+  }
+  
+  /* 确保模态框有更高的 z-index */
+  .modal-overlay {
+    z-index: 9999 !important;
+  }
+  
+  .modal-container {
+    z-index: 10000 !important;
+  }
+  
+  /* 全屏模态框样式覆盖 */
+  .modal-overlay.show {
+    z-index: 9999 !important;
+    backdrop-filter: blur(8px) !important;
+  }
+  
+  .modal-container.show {
+    z-index: 10000 !important;
+  }
+  
+  @keyframes slideInUp {
+    from {
+      opacity: 0;
+      transform: translateY(20px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  
+  .permission-panel.show {
+    display: block;
+  }
+  
+  .permission-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+  
+  .permission-title {
+    font-size: 18px;
+    font-weight: 700;
+    background: linear-gradient(135deg, #6e40c9 0%, #58a6ff 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin: 0;
+  }
+  
+  .permission-summary {
+    background: linear-gradient(135deg, rgba(22, 27, 34, 0.8) 0%, rgba(22, 27, 34, 0.6) 100%);
+    border: 1px solid rgba(48, 54, 61, 0.5);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 16px;
+    backdrop-filter: blur(8px);
+  }
+  
+  .permission-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(48, 54, 61, 0.3);
+  }
+  
+  .permission-item:last-child {
+    border-bottom: none;
+  }
+  
+  .permission-label {
+    font-size: 14px;
+    color: var(--text-color);
+    font-weight: 500;
+  }
+  
+  .permission-value {
+    font-size: 14px;
+    font-weight: 600;
+    color: #58a6ff;
+  }
+  
+  .permission-actions {
+    display: flex;
+    gap: 16px;
+    justify-content: flex-end;
+    margin-top: 20px;
+  }
+  
+  .btn-authorize {
+    background: linear-gradient(135deg, #238636 0%, #2ea043 100%);
+    border: 2px solid transparent;
+    color: white;
+    padding: 12px 24px;
+    border-radius: 12px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 0 4px 16px rgba(35, 134, 54, 0.3);
+    position: relative;
+    overflow: hidden;
+  }
+  
+  .btn-authorize::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+    transition: left 0.6s ease;
+  }
+  
+  .btn-authorize:hover:not(:disabled) {
+    background: linear-gradient(135deg, #2ea043 0%, #3fb950 100%);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(35, 134, 54, 0.4);
+  }
+  
+  .btn-authorize:hover:not(:disabled)::before {
+    left: 100%;
+  }
+  
+  .btn-authorize:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  
+  .btn-cancel {
+    background: linear-gradient(135deg, rgba(22, 27, 34, 0.8) 0%, rgba(22, 27, 34, 0.6) 100%);
+    border: 2px solid rgba(220, 53, 69, 0.5);
+    color: #f85149;
+    padding: 12px 20px;
+    border-radius: 12px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    backdrop-filter: blur(8px);
+  }
+  
+  .btn-cancel:hover {
+    background: linear-gradient(135deg, rgba(220, 53, 69, 0.1) 0%, rgba(220, 53, 69, 0.05) 100%);
+    border-color: rgba(220, 53, 69, 0.7);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(220, 53, 69, 0.2);
+  }
+  
+  .task-preview {
+    background: linear-gradient(135deg, rgba(22, 27, 34, 0.8) 0%, rgba(22, 27, 34, 0.6) 100%);
+    border: 1px solid rgba(48, 54, 61, 0.5);
+    border-radius: 12px;
+    padding: 16px;
+    margin-top: 16px;
+    backdrop-filter: blur(8px);
+  }
+  
+  .task-preview-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text-color);
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  
+  .task-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  
+  .task-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 16px;
+    background: linear-gradient(135deg, rgba(13, 17, 23, 0.6) 0%, rgba(13, 17, 23, 0.4) 100%);
+    border: 1px solid rgba(48, 54, 61, 0.3);
+    border-radius: 10px;
+    font-size: 13px;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    backdrop-filter: blur(4px);
+  }
+  
+  .task-item:hover {
+    border-color: rgba(88, 166, 255, 0.4);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  }
+  
+  .task-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  
+  .task-type {
+    font-weight: 600;
+    color: #58a6ff;
+  }
+  
+  .task-time {
+    color: var(--text-color);
+    opacity: 0.8;
+    font-size: 12px;
+  }
+  
+  .task-message {
+    color: var(--text-color);
+    font-size: 12px;
+  }
+  
+  .task-status {
+    font-size: 11px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: linear-gradient(135deg, #238636 0%, #2ea043 100%);
+    color: white;
+    font-weight: 500;
+    box-shadow: 0 2px 4px rgba(35, 134, 54, 0.3);
+  }
+  
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+  
+  /* 响应式设计 */
+  @media (max-width: 768px) {
+    .ai-chat-container {
+      height: calc(100vh - 120px);
+      padding: 20px;
+      border-radius: 16px;
+      margin-bottom: 12px;
+    }
+    
+    .ai-chat-title {
+      font-size: 20px;
+    }
+    
+    .input-row {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 12px;
+    }
+    
+    .action-buttons {
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    
+    .message-content {
+      max-width: 95%;
+      padding: 12px 16px;
+    }
+    
+    .chat-input {
+      min-height: 44px;
+    }
+    
+    .btn-send, .btn-clear {
+      padding: 12px 16px;
+      font-size: 13px;
+    }
+    
+    .permission-panel {
+      padding: 16px;
+      border-radius: 12px;
+    }
+    
+    .permission-actions {
+      flex-direction: column;
+      gap: 12px;
+    }
+    
+    .btn-authorize, .btn-cancel {
+      width: 100%;
+      justify-content: center;
+    }
+  }
+  
+  @media (max-width: 480px) {
+    .ai-chat-container {
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    
+    .chat-messages {
+      padding: 16px;
+    }
+    
+    .chat-input-area {
+      padding: 16px;
+    }
+    
+    .ai-chat-title {
+      font-size: 18px;
+    }
+    
+    .message-content {
+      padding: 10px 14px;
+      font-size: 13px;
+    }
+  }
+  
+  /* 亮色主题适配覆盖 */
+  html[data-theme='light'] .ai-chat-container { background: transparent; }
+  
+  html[data-theme='light'] .ai-chat-header {
+    border-bottom: 1px solid var(--page-border);
+  }
+  
+  html[data-theme='light'] .chat-messages { background: transparent; }
+  
+  html[data-theme='light'] .message.ai .message-content {
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.85) 100%);
+    border: 1px solid var(--card-border);
+    color: var(--text-color);
+  }
+  
+  html[data-theme='light'] .ai-thinking {
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.85) 100%);
+    border: 1px solid rgba(56, 139, 253, 0.3);
+    color: var(--text-color);
+  }
+  
+  html[data-theme='light'] .message.parse-status .message-content {
+    background: linear-gradient(135deg, rgba(255, 193, 7, 0.08) 0%, rgba(255, 193, 7, 0.04) 100%);
+    border: 1px solid rgba(255, 193, 7, 0.35);
+    color: #9a7b00;
+  }
+  
+  html[data-theme='light'] .chat-input-area {
+    background: var(--card-bg);
+    border-color: var(--card-border);
+  }
+  
+  html[data-theme='light'] .chat-input {
+    background: var(--input-bg);
+    border: 1px solid var(--input-border);
+    box-shadow: none;
+  }
+  
+  html[data-theme='light'] .file-upload-area {
+    background: var(--btn-secondary-bg);
+    border-color: var(--btn-secondary-border);
+  }
+  
+  html[data-theme='light'] .permission-summary {
+    background: var(--card-bg);
+    border-color: var(--card-border);
+  }
+  
+  html[data-theme='light'] .permission-item {
+    border-bottom: 1px solid var(--page-border);
+  }
+  
+  html[data-theme='light'] .task-preview {
+    background: var(--card-bg);
+    border-color: var(--card-border);
+  }
+  
+  html[data-theme='light'] .task-item {
+    background: linear-gradient(135deg, rgba(246, 248, 250, 0.8) 0%, rgba(246, 248, 250, 1) 100%);
+    border-color: var(--card-border);
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-title-row">
+    <h1 class="page-title">🤖 AI智能任务助手</h1>
+    <div id="ai-status" class="ai-status online">
+      <span>●</span>
+      <span>在线</span>
+    </div>
+  </div>
+  <p class="page-subtitle">通过自然语言对话创建和管理任务，让AI理解您的需求并协助完成任务创建</p>
+</div>
+
+<div class="ai-chat-container">
+  
+  
+  <div id="chat-messages" class="chat-messages">
+    <div class="message ai">
+      <div class="message-content">
+        <strong>🤖 AI助手:</strong> 你好！我是你的AI任务助手。我可以帮助你：
+        <ul style="margin: 10px 0 0 20px; font-size: 13px;">
+          <li>理解你的日程安排需求</li>
+          <li>分析上传的文件内容</li>
+          <li>创建各种类型的任务（每日、每周、指定日期）</li>
+          <li>优化任务时间和内容</li>
+        </ul>
+        <p style="margin-top: 12px;">请告诉我你需要什么帮助，或者上传相关文件让我分析！</p>
+      </div>
+      <div class="message-time" id="welcome-time"></div>
+    </div>
+  </div>
+  
+  <div class="chat-input-area">
+    <div class="input-row">
+      <textarea 
+        id="chat-input" 
+        class="chat-input" 
+        placeholder="输入你的任务需求，例如：每天早上8点提醒我开会，每周五下午提醒提交周报..."
+        rows="2"
+      ></textarea>
+      
+      <div class="file-upload-area" onclick="document.getElementById('file-input').click()">
+        <span>📎</span>
+        <span class="file-info" id="file-info">上传文件</span>
+        <input type="file" id="file-input" accept=".txt,.md,.json,.csv,.jpg,.jpeg,.png,.bmp,.gif,.webp,.pdf,.doc,.docx">
+      </div>
+      
+      <div class="action-buttons">
+        <button id="send-btn" class="btn-send" onclick="sendMessage()">
+          <span>发送</span>
+          <span>📤</span>
+        </button>
+        <button class="btn-clear" onclick="resetChat()">🔄 重置对话</button>
+      </div>
+    </div>
+    
+    <!-- 权限授权已移至全局模态框 -->
+  </div>
+</div>
+
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+let currentSession = null;
+let pendingTasks = [];
+let isThinking = false;
+let currentUploadedFileId = null; // 当前上传的文件ID
+let currentUploadedFileSessionId = null; // 文件上传时的会话ID
+let currentParseTaskId = null; // 当前解析任务ID
+
+// 初始化
+document.addEventListener('DOMContentLoaded', function() {
+  // 设置欢迎消息时间
+  document.getElementById('welcome-time').textContent = new Date().toLocaleTimeString();
+  
+  // 文件上传处理
+  document.getElementById('file-input').addEventListener('change', handleFileUpload);
+  
+  // 回车发送消息
+  document.getElementById('chat-input').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  });
+  
+  // 初始化会话
+  initSession();
+
+  // 过去“更多”菜单已移除，此处无需处理
+});
+
+// 初始化AI会话
+function initSession(forceRefresh = false) {
+  const requestData = forceRefresh ? { force_refresh: true } : {};
+  
+  fetch('/admin/ai/chat/init', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(requestData)
+  })
+  .then(response => {
+    console.log('📡 会话初始化响应状态:', response.status);
+    
+    // 检查是否返回了HTML页面（通常是登录页面）
+    const contentType = response.headers.get('content-type');
+    if (contentType && contentType.includes('text/html')) {
+      throw new Error('未登录，请先登录管理员账户');
+    }
+    
+    if (response.status === 401) {
+      throw new Error('未登录，请先登录管理员账户');
+    }
+    
+    if (response.status === 403) {
+      throw new Error('权限不足，请检查管理员权限');
+    }
+    
+    if (!response.ok) {
+      throw new Error(`服务器错误: ${response.status}`);
+    }
+    
+    return response.json();
+  })
+  .then(data => {
+    console.log('📝 会话初始化响应数据:', data);
+    
+    if (data.success) {
+      currentSession = data.session_id;
+      updateAIStatus('online');
+      console.log('✅ AI会话初始化成功:', currentSession);
+      
+      // 如果是新会话，添加欢迎消息
+      if (data.is_new_session) {
+        addMessage('ai', '👋 您好！我是AI智能任务助手，可以帮您创建定时任务和解析日程安排。请告诉我您想要做什么？');
+      } else {
+        // 恢复会话，显示历史消息
+        addMessage('ai', '🔄 会话已恢复，您可以继续之前的对话。');
+      }
+    } else {
+      updateAIStatus('error');
+      console.error('❌ 初始化会话失败:', data.error);
+      addMessage('ai', `❌ 会话初始化失败: ${data.error || '未知错误'}`);
+    }
+  })
+  .catch(error => {
+    updateAIStatus('error');
+    console.error('❌ 初始化失败:', error);
+    
+    let errorMessage = `❌ 会话初始化失败: ${error.message}`;
+    
+    if (error.message.includes('未登录')) {
+      errorMessage += '\n\n💡 解决方案：\n1. 请先登录管理员账户\n2. 刷新页面重试';
+    } else if (error.message.includes('权限不足')) {
+      errorMessage += '\n\n💡 解决方案：\n1. 检查管理员权限配置\n2. 联系系统管理员';
+    } else {
+      errorMessage += '\n\n💡 解决方案：\n1. 检查网络连接\n2. 刷新页面重试\n3. 如果问题持续，请联系技术支持';
+    }
+    
+    addMessage('ai', errorMessage);
+  });
+}
+
+// 发送消息
+function sendMessage() {
+  const input = document.getElementById('chat-input');
+  const message = input.value.trim();
+  
+  if (!message || isThinking) return;
+  
+  // 检查会话是否已初始化
+  if (!currentSession) {
+    addMessage('ai', '❌ 会话未初始化，正在重新初始化...');
+    updateAIStatus('thinking');
+    initSession();
+    return;
+  }
+  
+  // 如果有上传的文件，检查会话是否一致
+  if (currentUploadedFileId && currentUploadedFileSessionId && currentUploadedFileSessionId !== currentSession) {
+    addMessage('ai', '⚠️ 检测到会话已更新，文件需要重新上传。请重新选择文件。');
+    // 清理文件状态
+    currentUploadedFileId = null;
+    currentUploadedFileSessionId = null;
+    const fileInfo = document.getElementById('file-info');
+    fileInfo.textContent = '';
+    const chatInput = document.getElementById('chat-input');
+    chatInput.placeholder = '输入你的任务需求，例如：每天早上8点提醒我开会，每周五下午提醒提交周报...';
+    const sendBtn = document.getElementById('send-btn');
+    sendBtn.innerHTML = '<span>发送</span><span>📤</span>';
+    return;
+  }
+  
+  // 添加用户消息
+  addMessage('user', message);
+  input.value = '';
+  
+  // 显示AI思考状态
+  showThinking();
+  
+  // 准备请求数据
+  const requestData = {
+    session_id: currentSession,
+    message: message,
+    tasks: pendingTasks
+  };
+  
+  // 如果有上传的文件，添加文件ID
+  if (currentUploadedFileId) {
+    requestData.file_id = currentUploadedFileId;
+    // 确保使用文件上传时的会话ID
+    requestData.session_id = currentSession;
+  }
+  
+  // 发送到后端
+  fetch('/admin/ai/chat/send', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(requestData)
+  })
+  .then(response => {
+    console.log('📡 发送消息响应状态:', response.status);
+    
+    if (response.status === 401) {
+      throw new Error('未登录，请先登录管理员账户');
+    }
+    
+    if (response.status === 403) {
+      throw new Error('权限不足，请检查管理员权限');
+    }
+    
+    if (!response.ok) {
+      throw new Error(`服务器错误: ${response.status}`);
+    }
+    
+    return response.json();
+  })
+  .then(data => {
+    hideThinking();
+    console.log('📝 发送消息响应数据:', data);
+    
+    if (data.success) {
+      // 添加AI回复
+      addMessage('ai', data.message);
+      
+      // 如果后端返回任务或清单，显示权限面板
+      if ((data.tasks && data.tasks.length > 0) || (data.checklist && data.checklist.tasks && data.checklist.tasks.length > 0)) {
+        pendingTasks = (data.tasks && data.tasks.length > 0) ? data.tasks : (data.checklist.tasks || []);
+        showPermissionPanel(pendingTasks, data.target_user, data.checklist);
+      }
+      
+      // 清理文件上传状态
+      if (currentUploadedFileId) {
+        currentUploadedFileId = null;
+        currentUploadedFileSessionId = null;
+        currentParseTaskId = null;
+        // 停止解析状态轮询
+        stopParseStatusPolling();
+        // 恢复输入框提示
+        const chatInput = document.getElementById('chat-input');
+        chatInput.placeholder = '输入你的任务需求，例如：每天早上8点提醒我开会，每周五下午提醒提交周报...';
+        // 恢复发送按钮文本
+        const sendBtn = document.getElementById('send-btn');
+        sendBtn.innerHTML = '<span>发送</span><span>📤</span>';
+        sendBtn.disabled = false;
+      }
+    } else {
+      let errorMessage = `❌ 处理失败: ${data.error || '未知错误'}`;
+      
+      // 检查是否是解析尚未完成
+      if (data.is_parsing) {
+        errorMessage = `⏳ 文件解析尚未完成 (${data.progress}%)，请稍候再试...`;
+        addMessage('ai', errorMessage);
+        updateAIStatus('thinking');
+        return;
+      }
+      
+      if (data.error && data.error.includes('会话不存在')) {
+        errorMessage += '\n\n💡 解决方案：\n1. 会话可能已过期，正在重新初始化...';
+        // 自动重新初始化会话
+        currentSession = null;
+        setTimeout(() => {
+          initSession();
+        }, 1000);
+      }
+      
+      addMessage('ai', errorMessage);
+      updateAIStatus('error');
+    }
+  })
+  .catch(error => {
+    hideThinking();
+    console.error('❌ 发送消息失败:', error);
+    
+    let errorMessage = `❌ 请求失败: ${error.message}`;
+    
+    if (error.message.includes('未登录')) {
+      errorMessage += '\n\n💡 解决方案：\n1. 请先登录管理员账户\n2. 刷新页面重试';
+    } else if (error.message.includes('权限不足')) {
+      errorMessage += '\n\n💡 解决方案：\n1. 检查管理员权限配置\n2. 联系系统管理员';
+    } else {
+      errorMessage += '\n\n💡 解决方案：\n1. 检查网络连接\n2. 刷新页面重试\n3. 如果问题持续，请联系技术支持';
+    }
+    
+    addMessage('ai', errorMessage);
+    updateAIStatus('error');
+  });
+}
+
+// 处理文件上传
+function handleFileUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  
+  // 检查会话是否已初始化
+  if (!currentSession) {
+    addMessage('ai', '❌ 会话未初始化，正在重新初始化...');
+    updateAIStatus('thinking');
+    initSession();
+    return;
+  }
+  
+  // 保存当前会话ID，防止会话重新初始化后丢失
+  const uploadSessionId = currentSession;
+  
+  const fileInfo = document.getElementById('file-info');
+  fileInfo.textContent = file.name;
+  
+  // 显示AI思考状态
+  showThinking();
+  
+  // 上传文件
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('session_id', uploadSessionId);
+  
+  fetch('/admin/ai/chat/upload', {
+    method: 'POST',
+    body: formData
+  })
+  .then(response => {
+    console.log('📡 文件上传响应状态:', response.status);
+    
+    if (response.status === 401) {
+      throw new Error('未登录，请先登录管理员账户');
+    }
+    
+    if (response.status === 403) {
+      throw new Error('权限不足，请检查管理员权限');
+    }
+    
+    if (!response.ok) {
+      throw new Error(`服务器错误: ${response.status}`);
+    }
+    
+    return response.json();
+  })
+  .then(data => {
+    hideThinking();
+    console.log('📝 文件上传响应数据:', data);
+    
+    if (data.success) {
+      // 保存文件ID和会话ID供后续使用
+      currentUploadedFileId = data.file_id;
+      currentUploadedFileSessionId = uploadSessionId;
+      currentParseTaskId = data.parse_task_id;
+      
+      addMessage('ai', data.message);
+      
+      // 更新输入框提示
+      const chatInput = document.getElementById('chat-input');
+      chatInput.placeholder = `请添加任务说明，例如：根据课程表创建提醒任务，每天早上8点提醒我上课...`;
+      
+      // 更新发送按钮文本
+      const sendBtn = document.getElementById('send-btn');
+      sendBtn.innerHTML = '<span>处理文件</span><span>📤</span>';
+      
+      // 如果开始异步解析，启动状态轮询
+      if (data.is_parsing) {
+        startParseStatusPolling();
+      }
+      
+      // 如果有待处理的任务，显示权限面板
+      if (data.tasks && data.tasks.length > 0) {
+        pendingTasks = data.tasks;
+        showPermissionPanel(data.tasks, data.target_user);
+      }
+    } else {
+      let errorMessage = `❌ 文件处理失败: ${data.error || '未知错误'}`;
+      
+      if (data.error && data.error.includes('会话不存在')) {
+        errorMessage += '\n\n💡 解决方案：\n1. 会话可能已过期，正在重新初始化...';
+        // 清理文件状态
+        currentUploadedFileId = null;
+        currentUploadedFileSessionId = null;
+        currentParseTaskId = null;
+        // 自动重新初始化会话
+        currentSession = null;
+        setTimeout(() => {
+          initSession();
+        }, 1000);
+      }
+      
+      addMessage('ai', errorMessage);
+      updateAIStatus('error');
+    }
+  })
+  .catch(error => {
+    hideThinking();
+    console.error('❌ 文件上传失败:', error);
+    
+    let errorMessage = `❌ 文件上传失败: ${error.message}`;
+    
+    if (error.message.includes('未登录')) {
+      errorMessage += '\n\n💡 解决方案：\n1. 请先登录管理员账户\n2. 刷新页面重试';
+    } else if (error.message.includes('权限不足')) {
+      errorMessage += '\n\n💡 解决方案：\n1. 检查管理员权限配置\n2. 联系系统管理员';
+    } else {
+      errorMessage += '\n\n💡 解决方案：\n1. 检查网络连接\n2. 刷新页面重试\n3. 如果问题持续，请联系技术支持';
+    }
+    
+    addMessage('ai', errorMessage);
+    updateAIStatus('error');
+  });
+  
+  // 重置文件输入
+  event.target.value = '';
+  document.getElementById('file-info').textContent = '上传文件';
+}
+
+// 添加消息到聊天框
+function addMessage(type, content) {
+  const messagesContainer = document.getElementById('chat-messages');
+  const messageDiv = document.createElement('div');
+  messageDiv.className = `message ${type}`;
+  
+  const contentDiv = document.createElement('div');
+  contentDiv.className = 'message-content';
+  
+  if (type === 'user') {
+    contentDiv.innerHTML = `<strong>你:</strong> ${content}`;
+  } else {
+    contentDiv.innerHTML = content;
+  }
+  
+  const timeDiv = document.createElement('div');
+  timeDiv.className = 'message-time';
+  timeDiv.textContent = new Date().toLocaleTimeString();
+  
+  messageDiv.appendChild(contentDiv);
+  messageDiv.appendChild(timeDiv);
+  messagesContainer.appendChild(messageDiv);
+  
+  // 滚动到底部（开放式布局使用页面滚动）
+  try {
+    messageDiv.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  } catch (e) {
+    window.scrollTo(0, document.body.scrollHeight);
+  }
+}
+
+// 显示AI思考状态
+function showThinking() {
+  isThinking = true;
+  updateAIStatus('thinking');
+  
+  const messagesContainer = document.getElementById('chat-messages');
+  const thinkingDiv = document.createElement('div');
+  thinkingDiv.id = 'thinking-message';
+  thinkingDiv.className = 'ai-thinking';
+  thinkingDiv.innerHTML = `
+    <div class="spinner"></div>
+    <span>AI正在思考中...</span>
+  `;
+  
+  messagesContainer.appendChild(thinkingDiv);
+  try {
+    thinkingDiv.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  } catch (e) {
+    window.scrollTo(0, document.body.scrollHeight);
+  }
+  
+  // 禁用发送按钮
+  document.getElementById('send-btn').disabled = true;
+}
+
+// 隐藏AI思考状态
+function hideThinking() {
+  isThinking = false;
+  updateAIStatus('online');
+  
+  const thinkingDiv = document.getElementById('thinking-message');
+  if (thinkingDiv) {
+    thinkingDiv.remove();
+  }
+  
+  // 启用发送按钮
+  document.getElementById('send-btn').disabled = false;
+}
+
+// 更新AI状态
+function updateAIStatus(status) {
+  const statusDiv = document.getElementById('ai-status');
+  statusDiv.className = `ai-status ${status}`;
+  
+  const statusText = {
+    'online': '在线',
+    'thinking': '思考中',
+    'error': '错误'
+  };
+  
+  statusDiv.innerHTML = `
+    <span>●</span>
+    <span>${statusText[status] || '未知'}</span>
+  `;
+}
+
+// 兼容旧逻辑：移除下拉菜单，保留空函数避免报错
+function toggleMoreMenu(event) { if (event) event.stopPropagation(); }
+
+// 显示权限面板（使用全局模态框）
+function showPermissionPanel(tasks, targetUser, checklist) {
+  const target = targetUser || '未指定';
+  const actionTitle = (checklist && checklist.title) ? checklist.title : '创建任务';
+
+  const tasksHTML = (tasks || []).map(task => `
+    <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; background: var(--btn-secondary-bg); border: 1px solid var(--card-border); border-radius: 10px; margin-bottom: 8px;">
+      <div>
+        <div style="font-weight: 600; color: #58a6ff;">${task.type || ''}</div>
+        <div style="font-size: 12px; color: var(--text-color); opacity: 0.8;">${task.time || ''}</div>
+        <div style="font-size: 12px; color: var(--text-color);">${task.message || ''}</div>
+      </div>
+      <span style="font-size: 11px; padding: 4px 8px; border-radius: 6px; background: #238636; color: white;">待创建</span>
+    </div>
+  `).join('');
+
+  const bodyHTML = `
+    <div style="background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px; padding: 16px; margin-bottom: 16px;">
+      <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--page-border);">
+        <span style="color: var(--text-color);">目标用户:</span>
+        <span style="color: #58a6ff; font-weight: 600;">${target}</span>
+      </div>
+      <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--page-border);">
+        <span style="color: var(--text-color);">任务数量:</span>
+        <span style="color: #58a6ff; font-weight: 600;">${tasks.length}</span>
+      </div>
+      <div style="display: flex; justify-content: space-between; padding: 8px 0;">
+        <span style="color: var(--text-color);">操作类型:</span>
+        <span style="color: #58a6ff; font-weight: 600;">${actionTitle}</span>
+      </div>
+    </div>
+    <div style="background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px; padding: 16px;">
+      <div style="font-size: 16px; font-weight: 600; margin-bottom: 12px; color: var(--text-color);">📋 任务预览</div>
+      <div>${tasksHTML}</div>
+    </div>
+  `;
+
+  // 使用全局模态框系统
+  if (window.modal && typeof window.modal.open === 'function') {
+    window.modal.open({
+      title: '🔐 数据库操作授权',
+      bodyHTML: bodyHTML,
+      confirmText: '✅ 授权执行',
+      cancelText: '取消',
+      confirmId: 'modal-authorize-btn',
+      onConfirm: () => authorizeOperation(),
+      onCancel: () => cancelPermission()
+    });
+    
+    // 为确认按钮添加特殊样式
+    setTimeout(() => {
+      const btn = document.getElementById('modal-authorize-btn');
+      if (btn) {
+        btn.style.background = 'linear-gradient(135deg, #238636 0%, #2ea043 100%)';
+        btn.style.border = '2px solid transparent';
+        btn.style.fontWeight = '600';
+        btn.style.boxShadow = '0 4px 16px rgba(35, 134, 54, 0.3)';
+      }
+    }, 50);
+  } else {
+    console.error('全局模态框系统不可用');
+    const confirmText = `数据库操作授权
+
+目标用户: ${target}
+任务数量: ${tasks.length}
+操作类型: ${actionTitle}
+
+是否授权执行？`;
+    if (confirm(confirmText)) {
+      authorizeOperation();
+    } else {
+      cancelPermission();
+    }
+  }
+}
+
+// 取消权限
+function cancelPermission() {
+  // 关闭全局模态框
+  if (window.modal && typeof window.modal.close === 'function') {
+    window.modal.close();
+  }
+  
+  pendingTasks = [];
+  addMessage('ai', '已取消数据库操作。你可以继续与我对话来完善任务需求。');
+}
+
+// 授权执行
+function authorizeOperation() {
+  const authorizeBtn = document.getElementById('modal-authorize-btn');
+  if (authorizeBtn) {
+    authorizeBtn.disabled = true;
+    authorizeBtn.textContent = '⏳ 执行中...';
+  }
+  
+  showThinking();
+  
+  fetch('/admin/ai/chat/execute', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ session_id: currentSession, tasks: pendingTasks })
+  })
+  .then(response => response.json())
+  .then(data => {
+    hideThinking();
+    if (data.success) {
+      addMessage('ai', `✅ 成功创建 ${data.saved_count} 个任务！`);
+      if (window.modal) window.modal.close();
+      pendingTasks = [];
+      setTimeout(() => location.reload(), 3000);
+    } else {
+      addMessage('ai', `❌ 执行失败: ${data.error || '未知错误'}`);
+    }
+  })
+  .catch(error => {
+    hideThinking();
+    addMessage('ai', `❌ 执行失败: ${error.message}`);
+  })
+  .finally(() => {
+    if (authorizeBtn) {
+      authorizeBtn.disabled = false;
+      authorizeBtn.textContent = '✅ 授权执行';
+    }
+  });
+}
+
+// 统一重置对话（方案C）：清空并强制新会话
+function resetChat() {
+  if (!confirm('确定要重置对话吗？这将清空记录并开始一个全新的会话。')) return;
+  
+  // 停止解析轮询
+  stopParseStatusPolling();
+  
+  // 清空消息区并提示
+  const messagesContainer = document.getElementById('chat-messages');
+  messagesContainer.innerHTML = `
+    <div class="message ai">
+      <div class="message-content">
+        <strong>🤖 AI助手:</strong> 正在重置对话...
+      </div>
+      <div class="message-time">${new Date().toLocaleTimeString()}</div>
+    </div>
+  `;
+  
+  // 重置本地状态
+  pendingTasks = [];
+  currentUploadedFileId = null;
+  currentUploadedFileSessionId = null;
+  currentParseTaskId = null;
+  
+  // 关闭可能打开的模态框
+  if (window.modal && typeof window.modal.isOpen === 'function' && window.modal.isOpen()) {
+    window.modal.close();
+  }
+  
+  // 重置输入与按钮
+  const chatInput = document.getElementById('chat-input');
+  if (chatInput) {
+    chatInput.value = '';
+    chatInput.placeholder = '输入你的任务需求，例如：每天早上8点提醒我开会，每周五下午提醒提交周报...';
+  }
+  const sendBtn = document.getElementById('send-btn');
+  if (sendBtn) {
+    sendBtn.disabled = false;
+    sendBtn.innerHTML = '<span>发送</span><span>📤</span>';
+  }
+  const fileInfo = document.getElementById('file-info');
+  if (fileInfo) {
+    fileInfo.textContent = '上传文件';
+  }
+  
+  // 显示思考状态并强制开启新会话
+  updateAIStatus('thinking');
+  initSession(true);
+}
+
+// 兼容旧接口（如有外部调用），均重定向到统一重置
+function refreshChat() { resetChat(); }
+function clearChat() { resetChat(); }
+
+// 解析状态轮询
+let parseStatusInterval = null;
+
+function startParseStatusPolling() {
+  if (parseStatusInterval) {
+    clearInterval(parseStatusInterval);
+  }
+  
+  parseStatusInterval = setInterval(() => {
+    checkParseStatus();
+  }, 2000); // 每2秒检查一次
+}
+
+function stopParseStatusPolling() {
+  if (parseStatusInterval) {
+    clearInterval(parseStatusInterval);
+    parseStatusInterval = null;
+  }
+}
+
+function checkParseStatus() {
+  if (!currentUploadedFileId || !currentUploadedFileSessionId) {
+    stopParseStatusPolling();
+    return;
+  }
+  
+  fetch('/admin/ai/chat/parse-status', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      session_id: currentUploadedFileSessionId,
+      file_id: currentUploadedFileId
+    })
+  })
+  .then(response => response.json())
+  .then(data => {
+    if (data.success) {
+      if (data.is_completed) {
+        // 解析完成
+        stopParseStatusPolling();
+        updateParseStatusMessage('✅ 文件解析完成！现在可以输入任务说明并生成任务。');
+        
+        // 更新发送按钮状态
+        const sendBtn = document.getElementById('send-btn');
+        sendBtn.innerHTML = '<span>生成任务</span><span>🚀</span>';
+        sendBtn.disabled = false;
+        
+      } else if (data.is_failed) {
+        // 解析失败
+        stopParseStatusPolling();
+        updateParseStatusMessage(`❌ 文件解析失败: ${data.error}`);
+        
+        // 重置文件状态
+        currentUploadedFileId = null;
+        currentUploadedFileSessionId = null;
+        currentParseTaskId = null;
+        
+        // 重置发送按钮
+        const sendBtn = document.getElementById('send-btn');
+        sendBtn.innerHTML = '<span>发送</span><span>📤</span>';
+        sendBtn.disabled = false;
+        
+      } else {
+        // 解析中
+        updateParseStatusMessage(`🔄 ${data.message} (${data.progress}%)`);
+        
+        // 禁用发送按钮，但如果服务器已标记完成，确保解禁
+        const sendBtn = document.getElementById('send-btn');
+        sendBtn.disabled = true;
+        sendBtn.innerHTML = '<span>解析中...</span><span>⏳</span>';
+      }
+    } else {
+      console.error('解析状态查询失败:', data.error);
+      stopParseStatusPolling();
+    }
+  })
+  .catch(error => {
+    console.error('解析状态查询出错:', error);
+    stopParseStatusPolling();
+  });
+}
+
+function updateParseStatusMessage(message) {
+  // 查找或创建解析状态消息
+  let statusMessage = document.getElementById('parse-status-message');
+  if (!statusMessage) {
+    statusMessage = document.createElement('div');
+    statusMessage.id = 'parse-status-message';
+    statusMessage.className = 'message ai parse-status';
+    
+    const messagesContainer = document.getElementById('chat-messages');
+    messagesContainer.appendChild(statusMessage);
+  }
+  
+  statusMessage.innerHTML = `
+    <div class="message-content">
+      <strong>🔄 解析状态:</strong> ${message}
+    </div>
+    <div class="message-time">${new Date().toLocaleTimeString()}</div>
+  `;
+  
+  // 滚动到底部
+  const messagesContainer = document.getElementById('chat-messages');
+  messagesContainer.scrollTop = messagesContainer.scrollHeight;
+}
+
+// 清空聊天
+function clearChat() {
+  if (confirm('确定要清空聊天记录吗？')) {
+    const messagesContainer = document.getElementById('chat-messages');
+    messagesContainer.innerHTML = `
+      <div class="message ai">
+        <div class="message-content">
+          <strong>🤖 AI助手:</strong> 聊天记录已清空。请告诉我你需要什么帮助！
+        </div>
+        <div class="message-time">${new Date().toLocaleTimeString()}</div>
+      </div>
+    `;
+    
+    // 重置状态
+    pendingTasks = [];
+    if (window.modal && typeof window.modal.isOpen === 'function' && window.modal.isOpen()) {
+      window.modal.close();
+    }
+    
+    // 停止解析状态轮询
+    stopParseStatusPolling();
+    
+    // 重置文件状态
+    currentUploadedFileId = null;
+    currentUploadedFileSessionId = null;
+    currentParseTaskId = null;
+    
+    // 重新初始化会话
+    initSession();
+  }
+}
+</script>
+{% endblock %}

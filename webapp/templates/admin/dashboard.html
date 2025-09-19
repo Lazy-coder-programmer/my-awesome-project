@@ -1,0 +1,74 @@
+{% extends "admin/base.html" %}
+
+{% block title %}控制台 - WX Auto 管理控制台{% endblock %}
+
+{% block extra_styles %}
+<style>
+.card-actions {
+  margin-top: 16px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.form-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.form-row label {
+  min-width: 80px;
+  font-weight: 500;
+}
+
+.form-row input {
+  width: 100px;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+  <div class="grid">
+    <div class="card">
+      <h3>数据库统计</h3>
+      <ul>
+        <li><span>任务总数</span><span class="status-running">{{ stats.total_tasks }}</span></li>
+        <li><span>启用任务</span><span class="status-running">{{ stats.enabled_tasks }}</span></li>
+        <li><span>规则总数</span><span class="status-running">{{ stats.total_rules }}</span></li>
+        <li><span>启用规则</span><span class="status-running">{{ stats.enabled_rules }}</span></li>
+        <li><span>日志总数</span><span>{{ stats.total_logs }}</span></li>
+        <li><span>服务用户</span><span>{{ stats.total_service_users }}</span></li>
+        <li><span>有效服务码</span><span class="status-running">{{ stats.active_service_codes }}</span></li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h3>队列状态</h3>
+      <ul>
+        <li><span>队列任务数</span><span class="status-running">{{ queue.size }}</span></li>
+        <li><span>已处理数量</span><span>{{ queue.processed_count }}</span></li>
+        <li><span>成功数量</span><span class="status-running">{{ queue.success_count }}</span></li>
+        <li><span>失败数量</span><span class="status-stopped">{{ queue.failed_count }}</span></li>
+        <li><span>工作线程活跃</span><span class="{{ 'status-running' if queue.thread_alive else 'status-stopped' }}">{{ '是' if queue.thread_alive else '否' }}</span></li>
+      </ul>
+      
+      <div class="card-actions">
+        <form method="post" action="{{ url_for('admin.clear_queue') }}" style="margin: 0;">
+          <button type="submit" class="btn-danger">清空队列</button>
+        </form>
+        
+        <form method="post" action="{{ url_for('admin.cleanup_logs') }}" style="margin: 0;">
+          <div class="form-row">
+            <label for="days">保留天数</label>
+            <input name="days" id="days" type="number" min="1" placeholder="30">
+            <button type="submit" class="btn-secondary">清理旧日志</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+

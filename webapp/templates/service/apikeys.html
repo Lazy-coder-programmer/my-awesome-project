@@ -1,0 +1,90 @@
+{% extends "service/base.html" %}
+
+{% block title %}API Keys - 服务用户控制台{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1 class="page-title">API Keys 管理</h1>
+</div>
+
+<div class="card">
+  <h3>申请新的 API Key</h3>
+  <form method="post" action="{{ url_for('service.request_apikey') }}">
+    <div class="row">
+      <input name="name" placeholder="API Key 名称" required style="flex: 1;">
+      <textarea name="request_reason" placeholder="申请理由（请详细说明用途）" required style="flex: 2; min-height: 60px; resize: vertical;"></textarea>
+      <button type="submit" class="btn-primary">提交申请</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <h3>我的 API Keys</h3>
+  <div class="table-container">
+    <table>
+      <thead>
+        <tr>
+          <th>名称</th>
+          <th>API Key</th>
+          <th>状态</th>
+          <th>总调用次数</th>
+          <th>成功次数</th>
+          <th>失败次数</th>
+          <th>最后使用时间</th>
+          <th>批准时间</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for key in api_keys %}
+        <tr>
+          <td>{{ key.name }}</td>
+          <td class="monospace-key">{{ key.api_key[:20] }}...</td>
+          <td>
+            <span class="status-{{ 'running' if key.active else 'stopped' }}">
+              {{ '有效' if key.active else '已禁用' }}
+            </span>
+          </td>
+          <td>{{ key.total_calls }}</td>
+          <td>{{ key.success_calls }}</td>
+          <td>{{ key.failed_calls }}</td>
+          <td>{{ key.last_used_at[:19] if key.last_used_at else '未使用' }}</td>
+          <td>{{ key.approved_at[:19] if key.approved_at else '' }}</td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="8" style="text-align: center; color: #8b949e; padding: 32px;">暂无 API Keys</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if pending_requests %}
+<div class="card">
+  <h3>待处理的申请</h3>
+  <div class="table-container">
+    <table>
+      <thead>
+        <tr>
+          <th>申请时间</th>
+          <th>申请用户</th>
+          <th>名称</th>
+          <th>申请理由</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for request in pending_requests %}
+        <tr>
+          <td>{{ request.created_at[:19] if request.created_at else '' }}</td>
+          <td>{{ request.owner_wechat_id }}</td>
+          <td>{{ request.name }}</td>
+          <td style="max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ request.request_reason }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %} 

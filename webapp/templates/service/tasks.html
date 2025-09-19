@@ -1,0 +1,78 @@
+{% extends "service/base.html" %}
+
+{% block title %}任务管理 - 服务用户控制台{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1 class="page-title">我的任务</h1>
+</div>
+
+<div class="card">
+  <div class="table-container">
+    <table>
+      <thead>
+        <tr>
+          <th>任务ID</th>
+          <th>类型</th>
+          <th>消息内容</th>
+          <th>时间设置</th>
+          <th>状态</th>
+          <th>创建时间</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for task in tasks %}
+        <tr>
+          <td class="monospace-key">{{ task.task_id }}</td>
+          <td>{{ '每日' if task.task_type == 'daily' else '每周' if task.task_type == 'weekly' else '指定日期' }}</td>
+          <td style="max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ task.message }}</td>
+          <td>
+            {% if task.is_range_task %}
+              {{ task.start_hour }}:{{ '%02d' % task.start_minute }} - {{ task.end_hour }}:{{ '%02d' % task.end_minute }}
+              {% if task.task_type == 'weekly' and task.weekday is not none %}
+                (周{{ ['一','二','三','四','五','六','日'][task.weekday] }})
+              {% endif %}
+            {% else %}
+              {{ task.hour }}:{{ '%02d' % task.minute }}
+              {% if task.task_type == 'weekly' and task.weekday is not none %}
+                (周{{ ['一','二','三','四','五','六','日'][task.weekday] }})
+              {% elif task.task_type == 'specific_date' and task.specific_date %}
+                ({{ task.specific_date }}{% if task.is_yearly_repeat %}，每年重复{% endif %})
+              {% endif %}
+              {% if task.random_range_minutes %}
+                ±{{ task.random_range_minutes }}分钟
+              {% endif %}
+            {% endif %}
+          </td>
+          <td>
+            <span class="status-{{ 'running' if task.enabled else 'stopped' }}">
+              {{ '运行中' if task.enabled else '已停止' }}
+            </span>
+          </td>
+          <td>{{ task.created_at[:19] if task.created_at else '' }}</td>
+          <td>
+            <form method="post" action="{{ url_for('service.delete_task', task_id=task.task_id) }}" style="display: inline;">
+              <button type="submit" class="btn-danger" onclick="return confirm('确定要删除这个任务吗？')">删除</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7" style="text-align: center; color: #8b949e; padding: 32px;">暂无任务</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if pagination %}
+  <div style="display: flex; justify-content: center; gap: 6px; margin-top: 12px;">
+    <a class="btn btn-secondary {{ '' if pagination.page > 1 else 'disabled' }}" href="{{ url_for('service.list_tasks', page=1, per_page=pagination.per_page) }}" style="min-width: 64px;" aria-disabled="{{ 'false' if pagination.page > 1 else 'true' }}">首页</a>
+    <a class="btn btn-secondary {{ '' if pagination.has_prev else 'disabled' }}" href="{{ url_for('service.list_tasks', page=pagination.prev_page, per_page=pagination.per_page) }}" style="min-width: 64px;" aria-disabled="{{ 'false' if pagination.has_prev else 'true' }}">上一页</a>
+    <span style="display:flex; align-items:center; gap:8px; padding: 4px 8px;">第 {{ pagination.page }} / {{ pagination.total_pages }} 页</span>
+    <a class="btn btn-secondary {{ '' if pagination.has_next else 'disabled' }}" href="{{ url_for('service.list_tasks', page=pagination.next_page, per_page=pagination.per_page) }}" style="min-width: 64px;" aria-disabled="{{ 'false' if pagination.has_next else 'true' }}">下一页</a>
+    <a class="btn btn-secondary {{ '' if pagination.page < pagination.total_pages else 'disabled' }}" href="{{ url_for('service.list_tasks', page=pagination.total_pages, per_page=pagination.per_page) }}" style="min-width: 64px;" aria-disabled="{{ 'false' if pagination.page < pagination.total_pages else 'true' }}">末页</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %} 

@@ -1,0 +1,62 @@
+{% extends "service/base.html" %}
+
+{% block title %}邀请码管理 - 服务用户控制台{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1 class="page-title">邀请码管理</h1>
+</div>
+
+<div class="card">
+  <h3>创建新邀请码</h3>
+  <form method="post" action="{{ url_for('service.create_invite_code') }}">
+    <div class="row">
+      <input name="note" placeholder="备注说明" style="flex: 2;">
+      <input name="max_uses" type="number" min="1" max="100" placeholder="最大使用次数" style="flex: 1;">
+      <button type="submit" class="btn-primary">创建邀请码</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <h3>我的邀请码</h3>
+  <div class="table-container">
+    <table>
+      <thead>
+        <tr>
+          <th>邀请码</th>
+          <th>类型</th>
+          <th>状态</th>
+          <th>使用次数</th>
+          <th>最大次数</th>
+          <th>过期时间</th>
+          <th>备注</th>
+          <th>创建时间</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for code in codes %}
+        <tr>
+          <td class="monospace-key">{{ code.code }}</td>
+          <td>{{ '永久' if code.is_permanent else '临时' }}</td>
+          <td>
+            <span class="status-{{ 'running' if code.active else 'stopped' }}">
+              {{ '有效' if code.active else '已失效' }}
+            </span>
+          </td>
+          <td>{{ code.used_count }}</td>
+          <td>{{ code.max_uses or '无限制' }}</td>
+          <td>{{ code.expires_at[:19] if code.expires_at else '永久有效' }}</td>
+          <td>{{ code.note or '' }}</td>
+          <td>{{ code.created_at[:19] if code.created_at else '' }}</td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="8" style="text-align: center; color: #8b949e; padding: 32px;">暂无邀请码</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %} 

@@ -1,0 +1,305 @@
+{% extends "admin/base.html" %}
+
+{% block title %}任务管理{% endblock %}
+
+{% block extra_styles %}
+<style>
+.table-actions {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.btn-small {
+  padding: 4px 8px;
+  font-size: 12px;
+  min-width: auto;
+}
+
+.form-actions {
+  margin-top: 16px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.form-section {
+  margin-bottom: 16px;
+  padding: 12px;
+  border: 1px solid #333;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.form-section h4 {
+  margin: 0 0 12px 0;
+  color: #007bff;
+  font-size: 14px;
+}
+
+.form-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.form-row label {
+  min-width: 120px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.form-row input,
+.form-row select {
+  min-width: 120px;
+}
+
+.form-row textarea {
+  width: 100%;
+  min-height: 80px;
+  resize: vertical;
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.checkbox-row input[type="checkbox"] {
+  margin: 0;
+}
+.btn.disabled, a.btn.disabled {
+  pointer-events: none;
+  opacity: 0.5;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <h1 class="page-title">任务列表</h1>
+  </div>
+
+  <div class="card">
+    <!-- 类型导航（管理员） -->
+    <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap;">
+      <a class="btn {{ 'btn-primary' if current_type == 'all' else 'btn-secondary' }}" href="{{ url_for('admin.list_tasks', type='all', page=1, per_page=pagination.per_page if pagination else 20) }}">
+        全部<span style="margin-left:6px; opacity:0.8;">{{ type_counts['all'] if type_counts else (tasks|length) }}</span>
+      </a>
+      <a class="btn {{ 'btn-primary' if current_type == 'daily' else 'btn-secondary' }}" href="{{ url_for('admin.list_tasks', type='daily', page=1, per_page=pagination.per_page if pagination else 20) }}">
+        每日<span style="margin-left:6px; opacity:0.8;">{{ type_counts['daily'] if type_counts else 0 }}</span>
+      </a>
+      <a class="btn {{ 'btn-primary' if current_type == 'weekly' else 'btn-secondary' }}" href="{{ url_for('admin.list_tasks', type='weekly', page=1, per_page=pagination.per_page if pagination else 20) }}">
+        每周<span style="margin-left:6px; opacity:0.8;">{{ type_counts['weekly'] if type_counts else 0 }}</span>
+      </a>
+      <a class="btn {{ 'btn-primary' if current_type == 'specific_date' else 'btn-secondary' }}" href="{{ url_for('admin.list_tasks', type='specific_date', page=1, per_page=pagination.per_page if pagination else 20) }}">
+        指定日期<span style="margin-left:6px; opacity:0.8;">{{ type_counts['specific_date'] if type_counts else 0 }}</span>
+      </a>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th class="col-id">任务ID</th>
+          <th class="col-type">类型</th>
+          <th class="col-user">目标/时间</th>
+          <th class="col-content">消息</th>
+          <th class="col-status">状态</th>
+          <th class="col-time">到期</th>
+          <th class="col-user">操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for tid, t in tasks.items() %}
+        <tr>
+          <td class="col-id">{{ tid }}</td>
+          <td class="col-type">{{ t.type }}</td>
+          <td class="col-user">
+            {{ t.target_user }}<br>
+            {% if t.is_range_task %}
+              {{ t.start_hour }}:{{ '%02d'|format(t.start_minute) }} - {{ t.end_hour }}:{{ '%02d'|format(t.end_minute) }}
+            {% elif t.type == 'weekly' %}
+              周{{ ['一','二','三','四','五','六','日'][t.weekday] }} {{ t.hour }}:{{ '%02d'|format(t.minute) }}
+            {% elif t.type == 'specific_date' %}
+              {{ t.specific_date }} {{ t.hour }}:{{ '%02d'|format(t.minute) }}{% if t.is_yearly_repeat %} (每年重复){% endif %}
+            {% else %}
+              每天 {{ t.hour }}:{{ '%02d'|format(t.minute) }}
+            {% endif %}
+          </td>
+          <td class="col-content">{{ t.message }}</td>
+          <td class="col-status {{ 'status-running' if t.enabled else 'status-stopped' }}">{{ '启用' if t.enabled else '禁用' }}</td>
+          <td class="col-time">{{ t.expire_at or '永久' }}</td>
+          <td class="col-user">
+            <div class="table-actions">
+              <form method="post" action="{{ url_for('admin.toggle_task', task_id=tid) }}" style="margin: 0;">
+                <button type="submit" class="btn-small {{ 'btn-secondary' if t.enabled else 'btn-primary' }}">{{ '禁用' if t.enabled else '启用' }}</button>
+              </form>
+              <form method="post" action="{{ url_for('admin.delete_task', task_id=tid) }}" style="margin: 0;" onsubmit="return confirm('确认删除此任务？')">
+                <button type="submit" class="btn-danger btn-small">删除</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if pagination %}
+    <div style="display: flex; justify-content: center; gap: 6px; margin-top: 12px;">
+      <a class="btn btn-secondary {{ '' if pagination.page > 1 else 'disabled' }}" href="{{ url_for('admin.list_tasks', type=current_type, page=1, per_page=pagination.per_page) }}" style="min-width: 64px;" aria-disabled="{{ 'false' if pagination.page > 1 else 'true' }}">首页</a>
+      <a class="btn btn-secondary {{ '' if pagination.has_prev else 'disabled' }}" href="{{ url_for('admin.list_tasks', type=current_type, page=pagination.prev_page, per_page=pagination.per_page) }}" style="min-width: 64px;" aria-disabled="{{ 'false' if pagination.has_prev else 'true' }}">上一页</a>
+      <span style="display:flex; align-items:center; gap:8px; padding: 4px 8px;">第 {{ pagination.page }} / {{ pagination.total_pages }} 页</span>
+      <a class="btn btn-secondary {{ '' if pagination.has_next else 'disabled' }}" href="{{ url_for('admin.list_tasks', type=current_type, page=pagination.next_page, per_page=pagination.per_page) }}" style="min-width: 64px;" aria-disabled="{{ 'false' if pagination.has_next else 'true' }}">下一页</a>
+      <a class="btn btn-secondary {{ '' if pagination.page < pagination.total_pages else 'disabled' }}" href="{{ url_for('admin.list_tasks', type=current_type, page=pagination.total_pages, per_page=pagination.per_page) }}" style="min-width: 64px;" aria-disabled="{{ 'false' if pagination.page < pagination.total_pages else 'true' }}">末页</a>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- AI智能任务助手 -->
+  <div class="card" style="margin-bottom: 20px;">
+    <h3>🤖 AI智能任务助手</h3>
+    <div style="background: linear-gradient(135deg, rgba(110,64,201,0.1) 0%, rgba(88,166,255,0.1) 100%); border: 1px solid #6e40c9; border-radius: 8px; padding: 20px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+        <h4 style="color: #6e40c9; margin: 0;">💬 对话式任务创建</h4>
+        <a href="{{ url_for('admin.ai_chat') }}" class="btn btn-primary" style="background: #6e40c9; border-color: #6e40c9;">
+          🚀 打开AI助手
+        </a>
+      </div>
+      
+      <div style="color: #e6edf3; line-height: 1.6; margin-bottom: 16px;">
+        <p style="margin-bottom: 12px;">通过自然语言对话创建任务，让AI理解您的需求：</p>
+        <ul style="margin: 0; padding-left: 20px; font-size: 14px;">
+          <li>用日常语言描述你的日程安排需求</li>
+          <li>上传文档、图片等文件让AI分析</li>
+          <li>通过多轮对话逐步完善任务细节</li>
+          <li>AI会提供智能建议和优化方案</li>
+        </ul>
+      </div>
+      
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 16px;">
+        <div style="background: var(--card-bg); padding: 12px; border-radius: 6px; border: 1px solid var(--card-border);">
+          <div style="color: #58a6ff; font-weight: 600; margin-bottom: 8px;">📝 文本描述</div>
+          <div style="font-size: 13px; color: var(--text-color); opacity: 0.8;">"每天早上8点提醒开会"</div>
+        </div>
+        <div style="background: var(--card-bg); padding: 12px; border-radius: 6px; border: 1px solid var(--card-border);">
+          <div style="color: #58a6ff; font-weight: 600; margin-bottom: 8px;">📁 文件上传</div>
+          <div style="font-size: 13px; color: var(--text-color); opacity: 0.8;">上传日程文档让AI分析</div>
+        </div>
+        <div style="background: var(--card-bg); padding: 12px; border-radius: 6px; border: 1px solid var(--card-border);">
+          <div style="color: #58a6ff; font-weight: 600; margin-bottom: 8px;">🔐 安全授权</div>
+          <div style="font-size: 13px; color: var(--text-color); opacity: 0.8;">预览确认后授权执行</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>新建任务</h3>
+    <form method="post" action="{{ url_for('admin.create_task') }}">
+      <div class="form-section">
+        <h4>基本信息</h4>
+        <div class="form-row">
+          <label for="task_id">任务ID</label>
+          <input name="task_id" id="task_id" placeholder="留空自动生成">
+          <label for="task_type">任务类型</label>
+          <select name="task_type" id="task_type">
+            <option value="daily">每日</option>
+            <option value="weekly">每周</option>
+            <option value="specific_date">指定日期</option>
+          </select>
+          <label for="exact">匹配方式</label>
+          <select name="exact" id="exact">
+            <option value="true">精确匹配</option>
+            <option value="false">模糊匹配</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label for="target_user">目标用户</label>
+          <input name="target_user" id="target_user" placeholder="好友/群聊名" required style="flex: 1;">
+        </div>
+        <div class="form-row">
+          <label for="message">消息内容</label>
+          <textarea name="message" id="message" placeholder="消息内容" required></textarea>
+        </div>
+      </div>
+
+      <div class="form-section">
+        <h4>时间设置</h4>
+        <div class="checkbox-row">
+          <input type="checkbox" name="is_range_task" id="is_range_task" value="true" onchange="document.getElementById('range').style.display=this.checked?'flex':'none';document.getElementById('fixed').style.display=this.checked?'none':'flex'">
+          <label for="is_range_task">使用时间段任务</label>
+        </div>
+
+        <div id="fixed" class="form-row">
+          <label>小时<input name="hour" type="number" min="0" max="23" value="9"></label>
+          <label>分钟<input name="minute" type="number" min="0" max="59" value="0"></label>
+          <label>随机范围(分钟)<input name="random_range_minutes" type="number" min="0" max="180" placeholder="可选"></label>
+          <label>周几(仅每周)<input name="weekday" type="number" min="0" max="6" placeholder="0周一..6周日"></label>
+        </div>
+
+        <div id="specific_date_fields" class="form-row" style="display:none;">
+          <label>指定日期<input name="specific_date" type="date" required></label>
+          <label style="display: flex; align-items: center; gap: 8px;">
+            <input type="checkbox" name="is_yearly_repeat" value="true"> 每年重复
+          </label>
+        </div>
+
+        <div id="range" class="form-row" style="display:none;">
+          <label>开始时<input name="start_hour" type="number" min="0" max="23" value="9"></label>
+          <label>开始分<input name="start_minute" type="number" min="0" max="59" value="0"></label>
+          <label>结束时<input name="end_hour" type="number" min="0" max="23" value="18"></label>
+          <label>结束分<input name="end_minute" type="number" min="0" max="59" value="0"></label>
+          <label>周几(仅每周)<input name="weekday" type="number" min="0" max="6" placeholder="0..6"></label>
+        </div>
+      </div>
+
+      <div class="form-section">
+        <h4>其他设置</h4>
+        <div class="form-row">
+          <label for="expire_days">到期天数</label>
+          <input name="expire_days" id="expire_days" type="number" min="0" placeholder="0/空=永久">
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn-primary">创建任务</button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    // 根据任务类型显示/隐藏相关字段
+    document.getElementById('task_type').addEventListener('change', function() {
+      const taskType = this.value;
+      const fixedFields = document.getElementById('fixed');
+      const specificDateFields = document.getElementById('specific_date_fields');
+      const rangeFields = document.getElementById('range');
+      
+      // 隐藏所有字段
+      fixedFields.style.display = 'none';
+      specificDateFields.style.display = 'none';
+      rangeFields.style.display = 'none';
+      
+      // 根据类型显示相应字段
+      if (taskType === 'specific_date') {
+        specificDateFields.style.display = 'flex';
+      } else if (taskType === 'weekly') {
+        fixedFields.style.display = 'flex';
+      } else {
+        fixedFields.style.display = 'flex';
+      }
+    });
+    
+    // 初始化时设置默认显示
+    document.addEventListener('DOMContentLoaded', function() {
+      document.getElementById('task_type').dispatchEvent(new Event('change'));
+    });
+  </script>
+
+{% endblock %}
+
